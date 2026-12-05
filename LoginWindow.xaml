@@ -1,0 +1,20 @@
+﻿<Window x:Class="KeeneticClients.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Клиенты Keenetic" Width="420" SizeToContent="Height" ResizeMode="CanMinimize"
+        Background="#17171B" Foreground="#F4F4F6" FontFamily="Segoe UI" FontSize="15"
+        WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="32,26,32,30">
+        <TextBlock Text="Вход в Keenetic" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,20"/>
+        <Label Target="{Binding ElementName=Address}" Foreground="#D3D3DA" Padding="0,0,0,6">Адрес роутера</Label>
+        <ComboBox x:Name="Address" IsEditable="True" IsTextSearchEnabled="False" Height="34" VerticalContentAlignment="Center"/>
+        <Label Target="{Binding ElementName=Username}" Foreground="#D3D3DA" Padding="0,14,0,6">Логин</Label>
+        <TextBox x:Name="Username" Height="34" Padding="6,0" VerticalContentAlignment="Center"/>
+        <Label Target="{Binding ElementName=Secret}" Foreground="#D3D3DA" Padding="0,14,0,6">Пароль</Label>
+        <PasswordBox x:Name="Secret" Height="34" Padding="6,0" VerticalContentAlignment="Center"/>
+        <TextBlock Text="Данные входа сохраняются для вашей учётной записи Windows." Foreground="#B0AFB8" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        <TextBlock x:Name="Status" Foreground="#FFC898" TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <Button x:Name="Submit" IsDefault="True" Click="SignInClick" Height="40" Margin="0,10,0,0"
+                Background="#FFB15C" BorderThickness="0" Foreground="#1A1714" FontWeight="SemiBold">Войти</Button>
+    </StackPanel>
+</Window>

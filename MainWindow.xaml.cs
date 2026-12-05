@@ -9,16 +9,19 @@ namespace KeeneticClients;
 public partial class MainWindow : Window
 {
     private readonly Uri router;
-    private readonly CookieContainer cookies = new();
-    private readonly RouterApi api;
+    private RouterApi api;
     private List<Policy> policies = [];
     private Device? selected;
     private bool needsLogin, busy;
 
-    public MainWindow(Uri router)
+    internal bool LoggedOut { get; private set; }
+    private bool trySavedLogin;
+
+    public MainWindow(Uri router, CookieContainer cookies, bool restore = false)
     {
         InitializeComponent();
         this.router = router;
+        trySavedLogin = restore;
         api = new RouterApi(router, cookies);
         RouterName.Text = router.Authority;
         Loaded += async (_, _) => await Refresh();
@@ -29,11 +32,25 @@ public partial class MainWindow : Window
     private async Task Refresh()
     {
         busy = true;
-        Action.IsEnabled = Rows.IsEnabled = false;
+        Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = false;
         try
         {
             Status.Text = "Получаю данные с роутера…";
-            policies = await api.Policies();
+            try { policies = await api.Policies(); }
+            catch (HttpRequestException ex) when (trySavedLogin && ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                trySavedLogin = false;
+                var saved = LoginProfile.Load();
+                if (saved?.Router != router) throw;
+                var freshCookies = new CookieContainer();
+                api.Dispose();
+                api = new RouterApi(router, freshCookies);
+                needsLogin = true;
+                await api.SignIn(saved.Login, saved.Password);
+                SessionCache.Save(router, freshCookies);
+                policies = await api.Policies();
+            }
+            trySavedLogin = false;
             var devices = await api.Devices(policies);
             Rows.ItemsSource = devices;
             Empty.Text = devices.Count == 0 ? "Роутер вернул пустой список клиентов." : "";
@@ -44,23 +61,44 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Rows.ItemsSource = null;
-            needsLogin = ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
+            needsLogin = needsLogin || ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
             Empty.Text = needsLogin ? "Войдите в Keenetic, чтобы увидеть устройства." : "Не удалось получить клиентов.";
-            Status.Text = needsLogin ? "" : ex.Message;
+            Status.Text = ex.Message;
         }
         finally
         {
             busy = false;
             Action.Content = needsLogin ? "Войти в Keenetic" : "Обновить";
-            Action.IsEnabled = true;
+            Logout.IsEnabled = Action.IsEnabled = true;
         }
     }
 
     private async void ActionClick(object sender, RoutedEventArgs e)
     {
         if (busy) return;
-        if (needsLogin && new LoginWindow(router, cookies) { Owner = this }.ShowDialog() != true) return;
+        if (needsLogin)
+        {
+            var login = new LoginWindow(router.AbsoluteUri, LoginProfile.Load(), router) { Owner = this };
+            if (login.ShowDialog() != true) return;
+            api.Dispose();
+            api = new RouterApi(router, login.Cookies);
+        }
         await Refresh();
+    }
+
+    private void LogoutClick(object sender, RoutedEventArgs e)
+    {
+        if (busy) return;
+        try
+        {
+            LoginProfile.Forget();
+            LoggedOut = true;
+            Close();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Status.Text = $"Не удалось полностью очистить сохранённый вход. {ex.Message}";
+        }
     }
 
     private void PickDevice(object sender, SelectionChangedEventArgs e)
@@ -74,7 +112,7 @@ public partial class MainWindow : Window
         Choices.IsEnabled = d.Registered;
         CardMessage.Text = d.Registered ? "" : "Для смены политики зарегистрируйте устройство в Keenetic.";
         Overlay.Visibility = Visibility.Visible;
-        Action.IsEnabled = Rows.IsEnabled = false;
+        Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = false;
         UpdateApply();
         Cancel.Focus();
     }
@@ -87,7 +125,7 @@ public partial class MainWindow : Window
         Overlay.Visibility = Visibility.Collapsed;
         selected = null;
         Rows.SelectedItem = null;
-        Action.IsEnabled = Rows.IsEnabled = true;
+        Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = true;
         Rows.Focus();
     }
 

@@ -9,6 +9,7 @@
  <Grid Margin="28">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,22">
+   <Button x:Name="Logout" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Click="LogoutClick">Выйти</Button>
    <Button x:Name="Action" DockPanel.Dock="Right" VerticalAlignment="Center" Click="ActionClick">Обновить</Button>
    <StackPanel><TextBlock Text="Клиенты" FontSize="34" FontWeight="SemiBold"/><TextBlock x:Name="RouterName" Foreground="#AAA9B4" Margin="1,4,0,0"/></StackPanel>
   </DockPanel>

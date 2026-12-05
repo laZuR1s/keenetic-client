@@ -1,54 +1,89 @@
-using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.Wpf;
 
 namespace KeeneticClients;
 
-internal sealed class LoginWindow : Window
+public partial class LoginWindow : Window
 {
-    private readonly WebView2 view = new();
-    public LoginWindow(Uri router, CookieContainer cookies)
+    private readonly LoginProfile? profile;
+    private readonly Uri? fixedRouter;
+    private Uri? previousAddress;
+    internal Uri? Router { get; private set; }
+    internal CookieContainer Cookies { get; private set; } = new();
+
+    internal LoginWindow(string? initialAddress, LoginProfile? profile, Uri? fixedRouter = null)
     {
-        Title = $"Вход в Keenetic · {router.Authority}";
-        Width = 570;
-        Height = 650;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var panel = new DockPanel();
-        var done = new Button { Content = "Я вошёл — открыть клиентов", Padding = new Thickness(12), IsEnabled = false };
-        DockPanel.SetDock(done, Dock.Bottom);
-        panel.Children.Add(done);
-        panel.Children.Add(view);
-        Content = panel;
-        Loaded += async (_, _) =>
+        InitializeComponent();
+        this.profile = profile;
+        this.fixedRouter = fixedRouter;
+        Address.ItemsSource = new[] { "192.168.0.1", "192.168.1.1", "192.168.2.1", "10.0.1.1" };
+        Address.Text = string.IsNullOrWhiteSpace(initialAddress) ? "192.168.1.1" : initialAddress;
+        Address.IsEnabled = fixedRouter == null;
+        UpdateAccount();
+        Address.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler((sender, e) =>
         {
+            if (e.OriginalSource is TextBox editor) UpdateAccount(editor.Text);
+        }));
+        Loaded += (_, _) => { if (profile?.Router == previousAddress && profile != null) Submit.Focus(); else Username.Focus(); };
+    }
+
+    internal static Uri? ParseAddress(string value)
+    {
+        var text = value.Trim();
+        if (!text.Contains("://")) text = "http://" + text;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
+            || uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || uri.Query.Length != 0 || uri.Fragment.Length != 0)
+            return null;
+        return uri;
+    }
+
+    private void UpdateAccount(string? text = null)
+    {
+        var router = ParseAddress(text ?? Address.Text);
+        if (previousAddress == router) return;
+        previousAddress = router;
+        var account = profile?.Router == router ? profile : null;
+        Username.Text = account?.Login ?? "";
+        Secret.Password = account?.Password ?? "";
+    }
+
+    private async void SignInClick(object sender, RoutedEventArgs e)
+    {
+        var router = fixedRouter ?? ParseAddress(Address.Text);
+        var login = Username.Text.Trim();
+        var password = Secret.Password;
+        if (router == null) { Status.Text = "Введите IP или HTTP(S)-адрес роутера."; Address.Focus(); return; }
+        if (login.Length == 0) { Status.Text = "Введите логин."; Username.Focus(); return; }
+        Submit.IsEnabled = Address.IsEnabled = Username.IsEnabled = Secret.IsEnabled = false;
+        Status.Text = "Выполняется вход…";
+        try
+        {
+            var cookies = new CookieContainer();
+            using var api = new RouterApi(router, cookies);
+            await api.SignIn(login, password);
+            if (!IsVisible) return;
+            Router = router;
+            Cookies = cookies;
             try
             {
-                var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KeeneticClients", "WebView2");
-                await view.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(userDataFolder: profile));
-                if (!IsVisible) return;
-                view.CoreWebView2.Settings.IsPasswordAutosaveEnabled = false;
-                view.CoreWebView2.NavigationStarting += (_, e) =>
-                    e.Cancel = !Uri.TryCreate(e.Uri, UriKind.Absolute, out var url) || !router.IsBaseOf(url);
-                view.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
-                view.CoreWebView2.Navigate(router.AbsoluteUri);
-                done.IsEnabled = true;
+                SessionCache.Save(router, cookies);
+                new LoginProfile(router, login, password).Save();
             }
-            catch (Exception e) { if (IsVisible) { MessageBox.Show(this, e.Message, Title); Close(); } }
-        };
-        done.Click += async (_, _) =>
-        {
-            try
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
             {
-                done.IsEnabled = false;
-                foreach (var c in await view.CoreWebView2.CookieManager.GetCookiesAsync(new Uri(router, "/rci/show/ip/hotspot").AbsoluteUri))
-                    cookies.Add(router, new Cookie(c.Name, c.Value, c.Path) { Secure = c.IsSecure, HttpOnly = c.IsHttpOnly });
-                DialogResult = true;
+                MessageBox.Show(this, "Вход выполнен. Windows не удалось сохранить данные для следующего запуска.", Title);
             }
-            catch (Exception e) { MessageBox.Show(this, e.Message, Title); done.IsEnabled = true; }
-        };
-        Closed += (_, _) => view.Dispose();
+            DialogResult = true;
+        }
+        catch (TaskCanceledException) { Status.Text = "Роутер не ответил вовремя. Проверьте адрес и подключение."; }
+        catch (HttpRequestException ex) { Status.Text = ex.StatusCode == HttpStatusCode.Forbidden ? "У этой учётной записи нет доступа к политикам." : $"Не удалось подключиться к Keenetic. {ex.Message}"; }
+        catch (Exception ex) { Status.Text = ex.Message; }
+        finally
+        {
+            Submit.IsEnabled = Username.IsEnabled = Secret.IsEnabled = true;
+            Address.IsEnabled = fixedRouter == null;
+        }
     }
 }

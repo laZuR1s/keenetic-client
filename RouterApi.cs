@@ -25,6 +25,28 @@ internal sealed class RouterApi : IDisposable
         http.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
     }
 
+    public async Task SignIn(string login, string password)
+    {
+        using var challenge = await http.GetAsync("/auth");
+        if (challenge.StatusCode != HttpStatusCode.Unauthorized ||
+            !challenge.Headers.TryGetValues("X-NDM-Realm", out var realms) ||
+            !challenge.Headers.TryGetValues("X-NDM-Challenge", out var challenges))
+            throw new InvalidOperationException("По этому адресу не получен запрос авторизации Keenetic. Проверьте адрес и протокол.");
+
+        static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
+        var secret = System.Text.Encoding.UTF8.GetBytes($"{login}:{realms.Single()}:{password}");
+        string digest;
+        try { digest = Hex(System.Security.Cryptography.MD5.HashData(secret)); }
+        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(secret); }
+        var proof = Hex(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(challenges.Single() + digest)));
+        using var result = await http.PostAsJsonAsync("/auth", new { login, password = proof });
+        if (result.StatusCode == HttpStatusCode.Unauthorized)
+            throw new InvalidOperationException("Keenetic отклонил вход. Проверьте логин и пароль.");
+        result.EnsureSuccessStatusCode();
+        await Policies();
+    }
+
     private async Task<JsonNode> Request(string path, object? data = null)
     {
         using var response = data == null ? await http.GetAsync(path) : await http.PostAsJsonAsync(path, data);
