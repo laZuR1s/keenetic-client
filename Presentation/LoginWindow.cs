@@ -26,7 +26,7 @@ public partial class LoginWindow : Window
         {
             if (e.OriginalSource is TextBox editor) UpdateAccount(editor.Text);
         }));
-        Loaded += (_, _) => { if (profile?.Router == previousAddress && profile != null) Submit.Focus(); else Username.Focus(); };
+        Loaded += (_, _) => { if (profile?.Router == previousAddress && profile != null) Submit.Focus(); else Address.Focus(); };
     }
 
     internal static Uri? ParseAddress(string value)
@@ -55,7 +55,7 @@ public partial class LoginWindow : Window
         var login = Username.Text.Trim();
         var password = Secret.Password;
         if (router == null) { Status.Text = "Введите IP или HTTP(S)-адрес роутера."; Address.Focus(); return; }
-        if (login.Length == 0) { Status.Text = "Введите логин."; Username.Focus(); return; }
+        if (login.Length == 0) login = "admin";
         Submit.IsEnabled = Address.IsEnabled = Username.IsEnabled = Secret.IsEnabled = false;
         Status.Text = "Выполняется вход…";
         try

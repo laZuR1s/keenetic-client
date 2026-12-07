@@ -1,14 +1,19 @@
 using System.IO;
+using System.Net;
 using System.Windows;
 
 namespace KeeneticClients;
 
-internal static class Program
+internal static partial class Program
 {
+    private static partial void ShowClients(Application app, Uri router, CookieContainer cookies, bool retrySavedLoginOnUnauthorized);
+    private static partial void ShowLogin(Application app, string? initial, LoginProfile? saved);
+
     [STAThread]
     public static void Main(string[] args)
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("Presentation/Inputs.xaml", UriKind.Relative) });
         var profile = LoginProfile.Load();
         string? address = args.FirstOrDefault() ?? profile?.Router.AbsoluteUri;
         if (address == null)
@@ -23,41 +28,41 @@ internal static class Program
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { address = null; }
         }
-        void ShowClients(Uri router, System.Net.CookieContainer cookies, bool restore)
-        {
-            var main = new MainWindow(router, cookies, restore);
-            app.MainWindow = main;
-            main.Closed += (_, _) =>
-            {
-                if (main.LoggedOut)
-                    app.Dispatcher.BeginInvoke(new Action(() => ShowLogin(router.AbsoluteUri, null)));
-                else
-                    app.Shutdown();
-            };
-            main.Show();
-        }
-
-        void ShowLogin(string? initial, LoginProfile? saved)
-        {
-            var login = new LoginWindow(initial, saved);
-            if (login.ShowDialog() == true)
-                ShowClients(login.Router!, login.Cookies, false);
-            else
-                app.Shutdown();
-        }
-
         app.Startup += (_, _) =>
         {
             if (profile != null && LoginWindow.ParseAddress(address ?? "") == profile.Router)
             {
-                var cookies = new System.Net.CookieContainer();
+                var cookies = new CookieContainer();
                 SessionCache.Restore(profile.Router, cookies);
-                ShowClients(profile.Router, cookies, true);
+                ShowClients(app, profile.Router, cookies, true);
             }
             else
-                ShowLogin(address, profile);
+                ShowLogin(app, address, profile);
             profile = null;
         };
         app.Run();
+    }
+
+    private static partial void ShowClients(Application app, Uri router, CookieContainer cookies, bool retrySavedLoginOnUnauthorized)
+    {
+        var main = new MainWindow(router, cookies, retrySavedLoginOnUnauthorized);
+        app.MainWindow = main;
+        main.Closed += (_, _) =>
+        {
+            if (main.LoggedOut)
+                app.Dispatcher.BeginInvoke(new Action(() => ShowLogin(app, router.AbsoluteUri, null)));
+            else
+                app.Shutdown();
+        };
+        main.Show();
+    }
+
+    private static partial void ShowLogin(Application app, string? initial, LoginProfile? saved)
+    {
+        var login = new LoginWindow(initial, saved);
+        if (login.ShowDialog() == true)
+            ShowClients(app, login.Router!, login.Cookies, false);
+        else
+            app.Shutdown();
     }
 }

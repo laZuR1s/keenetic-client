@@ -16,17 +16,19 @@ public partial class MainWindow : Window
 
     internal bool LoggedOut { get; private set; }
     private bool trySavedLogin;
+    private bool applyingPolicy;
 
-    public MainWindow(Uri router, CookieContainer cookies, bool restore = false)
+    public MainWindow(Uri router, CookieContainer cookies, bool retrySavedLoginOnUnauthorized = false)
     {
         InitializeComponent();
         this.router = router;
-        trySavedLogin = restore;
+        trySavedLogin = retrySavedLoginOnUnauthorized;
         api = new RouterApi(router, cookies);
         RouterName.Text = router.Authority;
         Loaded += async (_, _) => await Refresh();
+        Closing += (_, e) => { if (applyingPolicy) e.Cancel = true; };
         Closed += (_, _) => api.Dispose();
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !busy) HideCard(); };
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && Overlay.IsVisible && !busy) HideCard(); };
     }
 
     private async Task Refresh()
@@ -47,6 +49,7 @@ public partial class MainWindow : Window
                 api = new RouterApi(router, freshCookies);
                 needsLogin = true;
                 await api.SignIn(saved.Login, saved.Password);
+                needsLogin = false;
                 SessionCache.Save(router, freshCookies);
                 policies = await api.Policies();
             }
@@ -82,6 +85,7 @@ public partial class MainWindow : Window
             if (login.ShowDialog() != true) return;
             api.Dispose();
             api = new RouterApi(router, login.Cookies);
+            needsLogin = false;
         }
         await Refresh();
     }
@@ -106,7 +110,7 @@ public partial class MainWindow : Window
         if (busy || Rows.SelectedItem is not Device d) return;
         selected = d;
         DeviceName.Text = d.Name;
-        DeviceInfo.Text = string.Join("   ·   ", new[] { d.Status, d.Ip, d.Mac }.Where(s => s.Length > 0));
+        DeviceInfo.Text = string.Join("   ·   ", new[] { d.Active ? "В сети" : "Не в сети", d.Ip, d.Mac }.Where(s => s.Length > 0));
         Choices.ItemsSource = policies;
         Choices.SelectedItem = policies.Find(x => x.Id == d.PolicyId);
         Choices.IsEnabled = d.Registered;
@@ -135,6 +139,7 @@ public partial class MainWindow : Window
     {
         if (busy || selected is not Device device || Choices.SelectedItem is not Policy policy) return;
         busy = true;
+        applyingPolicy = true;
         Apply.IsEnabled = Cancel.IsEnabled = Choices.IsEnabled = false;
         CardMessage.Text = "Сохраняю политику…";
         string message;
@@ -145,6 +150,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { message = $"Проверьте состояние устройства. {ex.Message}"; }
         busy = false;
+        applyingPolicy = false;
         Cancel.IsEnabled = true;
         HideCard();
         await Refresh();

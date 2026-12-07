@@ -6,13 +6,6 @@ using System.Text.Json.Nodes;
 
 namespace KeeneticClients;
 
-internal record Policy(string Id, string Name);
-internal record Device(string Mac, string Name, string Ip, bool Active, bool Registered, string PolicyId, string PolicyName)
-{
-    public string Status => Active ? "В сети" : "Не в сети";
-    public string Dot => Active ? "#77D4AE" : "#686975";
-}
-
 internal sealed class RouterApi : IDisposable
 {
     private readonly HttpClient http;
