@@ -19,10 +19,11 @@
         </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="PolicyOption" TargetType="RadioButton">
+        <Setter Property="MinHeight" Value="44"/>
         <Setter Property="Foreground" Value="#F2F1F4"/><Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
             <Border x:Name="Surface" Background="#222228" BorderBrush="#37363F" BorderThickness="0.75" CornerRadius="8" Padding="12,10">
-                <DockPanel><Grid Width="18" Height="18" Margin="0,0,12,0">
+                <DockPanel VerticalAlignment="Center"><Grid Width="18" Height="18" Margin="0,0,12,0">
                     <Ellipse x:Name="Ring" Stroke="#B79572" StrokeThickness="1.6"/>
                     <Ellipse x:Name="Dot" Fill="#FFB365" Width="8" Height="8" Visibility="Hidden"/>
                 </Grid><ContentPresenter VerticalAlignment="Center"/></DockPanel>

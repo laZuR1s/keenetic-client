@@ -139,10 +139,10 @@
     </Border>
     <ScrollViewer Grid.Row="1" x:Name="ProfilePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="4">
-        <Button HorizontalAlignment="Left" Content="Сменить основной клиент…" Click="ChoosePrimaryClick"/>
+        <Button HorizontalAlignment="Left" MinWidth="280" MinHeight="44" Content="Сменить основной клиент…" Click="ChoosePrimaryClick"/>
         <TextBlock x:Name="PrimaryName" FontSize="26" FontWeight="SemiBold" Margin="0,20,0,4" TextWrapping="Wrap"/>
         <TextBlock x:Name="PrimaryInfo" Foreground="#B3B1BC" TextWrapping="Wrap"/>
-        <StackPanel HorizontalAlignment="Left" MinWidth="250" x:Name="ProfilePolicies" Margin="0,16,0,0"/>
+        <StackPanel HorizontalAlignment="Left" MinWidth="280" x:Name="ProfilePolicies" Margin="0,16,0,0"/>
       </StackPanel>
     </ScrollViewer>
     <StackPanel x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed">
