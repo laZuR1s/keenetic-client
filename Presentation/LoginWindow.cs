@@ -16,6 +16,7 @@ public partial class LoginWindow : Window
     internal LoginWindow(string? initialAddress, LoginProfile? profile, Uri? fixedRouter = null)
     {
         InitializeComponent();
+        WindowAppearance.SetDarkCaption(this);
         this.profile = profile;
         this.fixedRouter = fixedRouter;
         Address.ItemsSource = new[] { "192.168.0.1", "192.168.1.1", "192.168.2.1", "10.0.1.1" };

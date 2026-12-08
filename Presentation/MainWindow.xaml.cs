@@ -11,6 +11,9 @@ public partial class MainWindow : Window
     private readonly Uri router;
     private RouterApi api;
     private List<Policy> policies = [];
+    private List<Device> devices = [];
+    private string? primaryMac;
+    private Device? Primary => devices.Find(d => string.Equals(d.Mac, primaryMac, StringComparison.OrdinalIgnoreCase));
     private Device? selected;
     private bool needsLogin, busy;
 
@@ -21,7 +24,12 @@ public partial class MainWindow : Window
     public MainWindow(Uri router, CookieContainer cookies, bool retrySavedLoginOnUnauthorized = false)
     {
         InitializeComponent();
+        WindowAppearance.SetDarkCaption(this);
         this.router = router;
+        try { primaryMac = PrimaryDevice.Read(router); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        { MessageBox.Show(ex.Message, "Основное устройство"); }
+        Navigate(ClientsTab, new RoutedEventArgs());
         trySavedLogin = retrySavedLoginOnUnauthorized;
         api = new RouterApi(router, cookies);
         RouterName.Text = router.Authority;
@@ -54,7 +62,7 @@ public partial class MainWindow : Window
                 policies = await api.Policies();
             }
             trySavedLogin = false;
-            var devices = await api.Devices(policies);
+            devices = await api.Devices(policies);
             Rows.ItemsSource = devices;
             Empty.Text = devices.Count == 0 ? "Роутер вернул пустой список клиентов." : "";
             Status.Text = $"В сети: {devices.Count(d => d.Active)}   ·   Всего: {devices.Count}";
@@ -63,6 +71,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            devices = [];
             Rows.ItemsSource = null;
             needsLogin = needsLogin || ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
             Empty.Text = needsLogin ? "Войдите в Keenetic, чтобы увидеть устройства." : "Не удалось получить клиентов.";
@@ -71,6 +80,7 @@ public partial class MainWindow : Window
         finally
         {
             busy = false;
+            UpdateProfile();
             Action.Content = needsLogin ? "Войти в Keenetic" : "Обновить";
             Logout.IsEnabled = Action.IsEnabled = true;
         }
@@ -109,6 +119,7 @@ public partial class MainWindow : Window
     {
         if (busy || Rows.SelectedItem is not Device d) return;
         selected = d;
+        Navigation.IsEnabled = false;
         DeviceName.Text = d.Name;
         DeviceInfo.Text = string.Join("   ·   ", new[] { d.Active ? "В сети" : "Не в сети", d.Ip, d.Mac }.Where(s => s.Length > 0));
         Choices.ItemsSource = policies;
@@ -121,6 +132,67 @@ public partial class MainWindow : Window
         Cancel.Focus();
     }
 
+    private void Navigate(object sender, RoutedEventArgs e)
+    {
+        foreach (var (tab, page) in new (Button, FrameworkElement)[] {
+            (ClientsTab, ClientsPage), (ProfileTab, ProfilePage), (SettingsTab, SettingsPage) })
+        {
+            page.Visibility = tab == sender ? Visibility.Visible : Visibility.Collapsed;
+            tab.Foreground = tab == sender ? System.Windows.Media.Brushes.SandyBrown : System.Windows.Media.Brushes.White;
+        }
+        Heading.Text = ((Button)sender).Content.ToString();
+        UpdateProfile();
+    }
+
+    private void UpdateProfile()
+    {
+        var primary = Primary;
+        PrimaryName.Text = primary?.Name ?? (primaryMac == null ? "Выберите основное устройство" : "Основное устройство недоступно");
+        PrimaryInfo.Text = primary == null ? "" : $"{(primary.Active ? "В сети" : "Не в сети")}   ·   {primary.PolicyName}";
+        ProfilePolicies.Children.Clear();
+        if (primary == null) return;
+        foreach (var policy in policies)
+        {
+            var option = new RadioButton { Content = policy.Name, IsChecked = policy.Id == primary.PolicyId,
+                Foreground = System.Windows.Media.Brushes.White, Margin = new Thickness(0,4,0,4),
+                IsEnabled = primary.Registered && !busy };
+            option.Click += async (_, _) =>
+            {
+                if (busy || policy.Id == primary.PolicyId) return;
+                await ChangePolicy(primary, policy);
+            };
+            ProfilePolicies.Children.Add(option);
+        }
+    }
+
+    private void ChoosePrimaryClick(object sender, RoutedEventArgs e) => ChoosePrimary();
+    private void ChoosePrimary()
+    {
+        if (busy) return;
+        var picker = new DevicePicker(devices, Primary) { Owner = this };
+        if (picker.ShowDialog() == true && picker.Selected is Device device) SetPrimary(device);
+    }
+
+    private void SetPrimary(Device device)
+    {
+        try
+        {
+            PrimaryDevice.Save(router, device.Mac);
+            primaryMac = device.Mac;
+            UpdateProfile();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        { Status.Text = $"Не удалось сохранить выбор. {ex.Message}"; }
+    }
+
+    private void MakePrimaryClick(object sender, RoutedEventArgs e)
+    {
+        if (busy || selected == null) return;
+        SetPrimary(selected);
+        HideCard();
+        Navigate(ProfileTab, e);
+    }
+
     private void ChoiceChanged(object sender, SelectionChangedEventArgs e) => UpdateApply();
     private void UpdateApply() => Apply.IsEnabled = !busy && selected?.Registered == true && Choices.SelectedItem is Policy choice && choice.Id != selected.PolicyId;
 
@@ -128,6 +200,7 @@ public partial class MainWindow : Window
     {
         Overlay.Visibility = Visibility.Collapsed;
         selected = null;
+        Navigation.IsEnabled = true;
         Rows.SelectedItem = null;
         Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = true;
         Rows.Focus();
@@ -138,8 +211,14 @@ public partial class MainWindow : Window
     private async void ApplyClick(object sender, RoutedEventArgs e)
     {
         if (busy || selected is not Device device || Choices.SelectedItem is not Policy policy) return;
+        await ChangePolicy(device, policy);
+    }
+
+    private async Task<string> ChangePolicy(Device device, Policy policy)
+    {
         busy = true;
         applyingPolicy = true;
+        IsEnabled = false;
         Apply.IsEnabled = Cancel.IsEnabled = Choices.IsEnabled = false;
         CardMessage.Text = "Сохраняю политику…";
         string message;
@@ -151,9 +230,11 @@ public partial class MainWindow : Window
         catch (Exception ex) { message = $"Проверьте состояние устройства. {ex.Message}"; }
         busy = false;
         applyingPolicy = false;
+        IsEnabled = true;
         Cancel.IsEnabled = true;
         HideCard();
         await Refresh();
         Status.Text = message + "  " + Status.Text;
+        return message;
     }
 }

@@ -1,0 +1,12 @@
+<Window x:Class="KeeneticClients.DevicePicker" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Основное устройство" Background="#17171B" Foreground="#F2F1F4" Width="450" Height="460" MinWidth="320" MinHeight="280" WindowStartupLocation="CenterOwner" Icon="/keenetic-client;component/Assets/keenetic-client.ico">
+ <DockPanel Margin="20">
+   <StackPanel DockPanel.Dock="Top"><Label Foreground="#D3D3DA" Target="{Binding ElementName=Search}" Padding="0,0,0,6">Поиск по имени, IP или MAC</Label>
+    <TextBox x:Name="Search" MinHeight="36" TextChanged="Filter"/></StackPanel>
+   <Button x:Name="Choose" DockPanel.Dock="Bottom" Margin="0,10,0,0" Height="36" IsDefault="True" Click="Accept">Выбрать</Button>
+   <Grid Margin="0,10,0,0"><ListBox x:Name="Results" Background="#24242B" Foreground="#F2F1F4" BorderThickness="0" SelectionChanged="SelectionChanged">
+    <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6"><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+      <TextBlock Foreground="#B4B4C0"><Run Text="{Binding Ip, Mode=OneWay}"/>  ·  <Run Text="{Binding Mac, Mode=OneWay}"/></TextBlock>
+    </StackPanel></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Устройства не найдены" IsHitTestVisible="False"/></Grid>
+ </DockPanel>
+</Window>

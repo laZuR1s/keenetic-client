@@ -1,7 +1,7 @@
 <Window x:Class="KeeneticClients.LoginWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="keenetic-client" Width="420" SizeToContent="Height" ResizeMode="CanMinimize"
+        Icon="/keenetic-client;component/Assets/keenetic-client.ico" Title="keenetic-client" Width="420" SizeToContent="Height" ResizeMode="CanMinimize"
         Background="#17171B" Foreground="#F4F4F6" FontFamily="Segoe UI" FontSize="15"
         WindowStartupLocation="CenterScreen">
     <StackPanel Margin="32,26,32,30">

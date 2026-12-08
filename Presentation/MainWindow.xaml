@@ -1,4 +1,4 @@
-<Window x:Class="KeeneticClients.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="keenetic-client" Width="830" Height="650" MinWidth="580" MinHeight="440" WindowStartupLocation="CenterScreen" Background="#121216" Foreground="#F2F1F4" FontFamily="Segoe UI" FontSize="15">
+<Window x:Class="KeeneticClients.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Icon="/keenetic-client;component/Assets/keenetic-client.ico" Title="keenetic-client" Width="830" Height="650" MinWidth="580" MinHeight="440" WindowStartupLocation="CenterScreen" Background="#121216" Foreground="#F2F1F4" FontFamily="Segoe UI" FontSize="15">
   <Window.Resources>
     <Style TargetType="Button">
       <Setter Property="Background" Value="#29292F" />
@@ -45,7 +45,9 @@
       </Setter>
     </Style>
   </Window.Resources>
-  <Grid Margin="28">
+  <DockPanel><UniformGrid x:Name="Navigation" DockPanel.Dock="Bottom" Columns="3" Margin="20,0,20,12">
+    <Button x:Name="ClientsTab" Click="Navigate" Content="Клиенты"/><Button x:Name="ProfileTab" Click="Navigate" Content="Мой профиль"/><Button x:Name="SettingsTab" Click="Navigate" Content="Настройки"/>
+  </UniformGrid><Grid Margin="28,20,28,12">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
@@ -55,11 +57,11 @@
       <Button x:Name="Logout" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Click="LogoutClick">Выйти</Button>
       <Button x:Name="Action" DockPanel.Dock="Right" VerticalAlignment="Center" Click="ActionClick">Обновить</Button>
       <StackPanel>
-        <TextBlock Text="Клиенты" FontSize="34" FontWeight="SemiBold" />
+        <TextBlock x:Name="Heading" Text="Клиенты" FontSize="34" FontWeight="SemiBold" />
         <TextBlock x:Name="RouterName" Foreground="#AAA9B4" Margin="1,4,0,0" />
       </StackPanel>
     </DockPanel>
-    <Border Grid.Row="1" Background="#202026" CornerRadius="16" BorderBrush="#393941" BorderThickness="1" Padding="8">
+    <Border x:Name="ClientsPage" Grid.Row="1" Background="#202026" CornerRadius="16" BorderBrush="#393941" BorderThickness="1" Padding="8">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="44" />
@@ -132,13 +134,26 @@
         <TextBlock x:Name="Empty" Grid.Row="1" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#B9B7C2" Margin="20" />
       </Grid>
     </Border>
+    <ScrollViewer Grid.Row="1" x:Name="ProfilePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="4">
+        <Button HorizontalAlignment="Left" Content="Сменить основной клиент…" Click="ChoosePrimaryClick"/>
+        <TextBlock x:Name="PrimaryName" FontSize="26" FontWeight="SemiBold" Margin="0,20,0,4" TextWrapping="Wrap"/>
+        <TextBlock x:Name="PrimaryInfo" Foreground="#B3B1BC" TextWrapping="Wrap"/>
+        <StackPanel x:Name="ProfilePolicies" Margin="0,16,0,0"/>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed">
+      <TextBlock Text="В разработке" Margin="0,0,0,12" Foreground="#B3B1BC"/>
+      <Button HorizontalAlignment="Left" IsEnabled="False" Content="История присутствия"/>
+      <Button HorizontalAlignment="Left" Margin="0,8" IsEnabled="False" Content="Диагностика сети"/>
+    </StackPanel>
     <TextBlock x:Name="Status" Grid.Row="2" Margin="0,13,0,0" Foreground="#BBB9C4" TextWrapping="Wrap" />
     <Border x:Name="Overlay" Grid.RowSpan="3" Background="#CC121216" Visibility="Collapsed">
       <Border MaxWidth="440" Background="#24242B" BorderBrush="#44434D" BorderThickness="1" CornerRadius="18" Padding="27" VerticalAlignment="Center" Margin="14">
         <StackPanel>
           <TextBlock x:Name="DeviceName" FontSize="27" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock x:Name="DeviceInfo" Foreground="#B3B1BC" Margin="0,5,0,22" />
-          <TextBlock Text="Политика доступа" Foreground="#C8C5CD" Margin="0,0,0,8" />
+          <Button x:Name="MakePrimary" Content="Сделать основным" Click="MakePrimaryClick" HorizontalAlignment="Left" Margin="0,0,0,12"/><TextBlock Text="Политика доступа" Foreground="#C8C5CD" Margin="0,0,0,8" />
           <ComboBox x:Name="Choices" MinHeight="38" SelectionChanged="ChoiceChanged">
             <ComboBox.ItemTemplate>
               <DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
@@ -153,4 +168,4 @@
       </Border>
     </Border>
   </Grid>
-</Window>
+</DockPanel></Window>

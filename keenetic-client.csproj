@@ -5,11 +5,13 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.2</Version>
+    <Version>0.2.0</Version>
     <RootNamespace>KeeneticClients</RootNamespace>
+    <ApplicationIcon>Assets/keenetic-client.ico</ApplicationIcon>
     <AssemblyName>keenetic-client</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Assets/keenetic-client.ico" />
     <None Update=".env" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 </Project>
