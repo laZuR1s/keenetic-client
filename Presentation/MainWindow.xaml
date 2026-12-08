@@ -3,7 +3,7 @@
     <Style TargetType="Button">
       <Setter Property="Background" Value="#29292F" />
       <Setter Property="Foreground" Value="#F2F1F4" />
-      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="Padding" Value="13,7" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
         <Setter.Value>
