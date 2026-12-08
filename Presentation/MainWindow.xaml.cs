@@ -134,14 +134,32 @@ public partial class MainWindow : Window
 
     private void Navigate(object sender, RoutedEventArgs e)
     {
-        foreach (var (tab, page) in new (Button, FrameworkElement)[] {
+        foreach (var (tab, page) in new (RadioButton, FrameworkElement)[] {
             (ClientsTab, ClientsPage), (ProfileTab, ProfilePage), (SettingsTab, SettingsPage) })
         {
             page.Visibility = tab == sender ? Visibility.Visible : Visibility.Collapsed;
-            tab.Foreground = tab == sender ? System.Windows.Media.Brushes.SandyBrown : System.Windows.Media.Brushes.White;
+            tab.IsChecked = tab == sender;
         }
-        Heading.Text = ((Button)sender).Content.ToString();
+        AboutPage.Visibility = Visibility.Collapsed;
+        Heading.Text = ((RadioButton)sender).Content.ToString();
         UpdateProfile();
+    }
+
+    private void OpenAbout(object sender, RoutedEventArgs e)
+    {
+        SettingsPage.Visibility = Visibility.Collapsed;
+        AboutPage.Visibility = Visibility.Visible;
+        Heading.Text = "О приложении";
+        AppVersion.Text = $"Версия {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
+    }
+
+    private void BackToSettings(object sender, RoutedEventArgs e) => Navigate(SettingsTab, e);
+
+    private void OpenLink(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string url }) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception ex) { Status.Text = ex.Message; }
     }
 
     private void UpdateProfile()
@@ -154,7 +172,7 @@ public partial class MainWindow : Window
         foreach (var policy in policies)
         {
             var option = new RadioButton { Content = policy.Name, IsChecked = policy.Id == primary.PolicyId,
-                Foreground = System.Windows.Media.Brushes.White, Margin = new Thickness(0,4,0,4),
+                Style = (Style)FindResource("PolicyOption"), Margin = new Thickness(0,4,0,4),
                 IsEnabled = primary.Registered && !busy };
             option.Click += async (_, _) =>
             {

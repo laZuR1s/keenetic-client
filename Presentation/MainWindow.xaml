@@ -45,9 +45,12 @@
       </Setter>
     </Style>
   </Window.Resources>
-  <DockPanel><UniformGrid x:Name="Navigation" DockPanel.Dock="Bottom" Columns="3" Margin="20,0,20,12">
-    <Button x:Name="ClientsTab" Click="Navigate" Content="Клиенты"/><Button x:Name="ProfileTab" Click="Navigate" Content="Мой профиль"/><Button x:Name="SettingsTab" Click="Navigate" Content="Настройки"/>
-  </UniformGrid><Grid Margin="28,20,28,12">
+  <DockPanel><Border DockPanel.Dock="Bottom" Background="#202026" BorderBrush="#3A3943" BorderThickness="0,1,0,0">
+    <UniformGrid x:Name="Navigation" Columns="3" Height="54">
+      <RadioButton x:Name="ClientsTab" Style="{StaticResource NavigationTab}" Tag="&#xE772;" Click="Navigate" Content="Клиенты"/>
+      <RadioButton x:Name="ProfileTab" Style="{StaticResource NavigationTab}" Tag="&#xE77B;" Click="Navigate" Content="Мой профиль"/>
+      <RadioButton x:Name="SettingsTab" Style="{StaticResource NavigationTab}" Tag="&#xE713;" Click="Navigate" Content="Настройки"/>
+    </UniformGrid></Border><Grid Margin="28,20,28,12">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
@@ -79,7 +82,7 @@
         <ListBox x:Name="Rows" Grid.Row="1" BorderThickness="0" Background="Transparent" Foreground="#F2F1F4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="PickDevice">
           <ListBox.Template>
             <ControlTemplate TargetType="ListBox">
-              <ScrollViewer Background="#202026" Focusable="False">
+              <ScrollViewer Style="{StaticResource DeviceScroll}" Background="#202026" Focusable="False">
                 <ItemsPresenter />
               </ScrollViewer>
             </ControlTemplate>
@@ -139,14 +142,28 @@
         <Button HorizontalAlignment="Left" Content="Сменить основной клиент…" Click="ChoosePrimaryClick"/>
         <TextBlock x:Name="PrimaryName" FontSize="26" FontWeight="SemiBold" Margin="0,20,0,4" TextWrapping="Wrap"/>
         <TextBlock x:Name="PrimaryInfo" Foreground="#B3B1BC" TextWrapping="Wrap"/>
-        <StackPanel x:Name="ProfilePolicies" Margin="0,16,0,0"/>
+        <StackPanel HorizontalAlignment="Left" MinWidth="250" x:Name="ProfilePolicies" Margin="0,16,0,0"/>
       </StackPanel>
     </ScrollViewer>
     <StackPanel x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed">
+      <Button x:Name="AboutButton" Click="OpenAbout" HorizontalAlignment="Left" Margin="0,0,0,18" Content="О keenetic-client  ›"/>
       <TextBlock Text="В разработке" Margin="0,0,0,12" Foreground="#B3B1BC"/>
       <Button HorizontalAlignment="Left" IsEnabled="False" Content="История присутствия"/>
       <Button HorizontalAlignment="Left" Margin="0,8" IsEnabled="False" Content="Диагностика сети"/>
     </StackPanel>
+    <ScrollViewer Grid.Row="1" x:Name="AboutPage" Style="{StaticResource DeviceScroll}" Visibility="Collapsed">
+      <StackPanel HorizontalAlignment="Left" MaxWidth="440">
+        <Button Click="BackToSettings" Content="‹  Настройки" HorizontalAlignment="Left"/>
+        <Image Source="/keenetic-client;component/Assets/keenetic-client.ico" Width="48" Height="48" Margin="0,18,0,8" HorizontalAlignment="Left"/>
+        <TextBlock Text="keenetic-client" FontSize="26" FontWeight="SemiBold"/>
+        <TextBlock x:Name="AppVersion" Foreground="#ACAAB8" Margin="0,2,0,8"/>
+        <TextBlock Text="Список устройств домашней сети и управление политиками доступа Keenetic." TextWrapping="Wrap"/>
+        <TextBlock Text="Контакты" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,8"/>
+        <Button Click="OpenLink" Tag="https://github.com/laZuR1s" Content="Александр · @laZuR1s на GitHub"/>
+        <Button Margin="0,6" Click="OpenLink" Tag="https://github.com/laZuR1s/keenetic-client/issues" Content="Сообщить о проблеме"/>
+        <Button Click="OpenLink" Tag="https://github.com/laZuR1s/keenetic-client" Content="Исходный код"/>
+      </StackPanel>
+    </ScrollViewer>
     <TextBlock x:Name="Status" Grid.Row="2" Margin="0,13,0,0" Foreground="#BBB9C4" TextWrapping="Wrap" />
     <Border x:Name="Overlay" Grid.RowSpan="3" Background="#CC121216" Visibility="Collapsed">
       <Border MaxWidth="440" Background="#24242B" BorderBrush="#44434D" BorderThickness="1" CornerRadius="18" Padding="27" VerticalAlignment="Center" Margin="14">

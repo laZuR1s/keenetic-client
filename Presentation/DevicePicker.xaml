@@ -3,8 +3,19 @@
  <DockPanel Margin="20">
    <StackPanel DockPanel.Dock="Top"><Label Foreground="#D3D3DA" Target="{Binding ElementName=Search}" Padding="0,0,0,6">Поиск по имени, IP или MAC</Label>
     <TextBox x:Name="Search" MinHeight="36" TextChanged="Filter"/></StackPanel>
-   <Button x:Name="Choose" DockPanel.Dock="Bottom" Margin="0,10,0,0" Height="36" IsDefault="True" Click="Accept">Выбрать</Button>
+   <Button x:Name="Choose" Style="{StaticResource ChooseButton}" DockPanel.Dock="Bottom" Margin="0,10,0,0" Height="40" IsDefault="True" Click="Accept">Выбрать</Button>
    <Grid Margin="0,10,0,0"><ListBox x:Name="Results" Background="#24242B" Foreground="#F2F1F4" BorderThickness="0" SelectionChanged="SelectionChanged">
+    <ListBox.Template><ControlTemplate TargetType="ListBox"><ScrollViewer Style="{StaticResource DeviceScroll}" Background="#24242B" Focusable="False"><ItemsPresenter/></ScrollViewer></ControlTemplate></ListBox.Template>
+    <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="#F2F1F4"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="Row" Background="Transparent" CornerRadius="5" Margin="2,1" BorderThickness="1" BorderBrush="Transparent"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#302F38"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#383029"/><Setter TargetName="Row" Property="BorderBrush" Value="#AC8059"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style></ListBox.ItemContainerStyle>
     <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6"><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
       <TextBlock Foreground="#B4B4C0"><Run Text="{Binding Ip, Mode=OneWay}"/>  ·  <Run Text="{Binding Mac, Mode=OneWay}"/></TextBlock>
     </StackPanel></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Устройства не найдены" IsHitTestVisible="False"/></Grid>
