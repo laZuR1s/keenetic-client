@@ -34,8 +34,8 @@ public partial class MainWindow : Window
         api = new RouterApi(router, cookies);
         RouterName.Text = router.Authority;
         Loaded += async (_, _) => await Refresh();
-        Closing += (_, e) => { if (applyingPolicy) e.Cancel = true; };
-        Closed += (_, _) => api.Dispose();
+        InitializeTray();
+        Closed += (_, _) => { DisposeTray(); api.Dispose(); };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && Overlay.IsVisible && !busy) HideCard(); };
     }
 
