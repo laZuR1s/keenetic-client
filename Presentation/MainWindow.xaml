@@ -1,5 +1,9 @@
 <Window x:Class="KeeneticClients.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Icon="/keenetic-client;component/Assets/keenetic-client.ico" Title="keenetic-client" Width="830" Height="650" MinWidth="580" MinHeight="440" WindowStartupLocation="CenterScreen" Background="#121216" Foreground="#F2F1F4" FontFamily="Segoe UI" FontSize="15">
   <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="../Assets/AboutIllustration.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
     <Style TargetType="Button">
       <Setter Property="Background" Value="#29292F" />
       <Setter Property="Foreground" Value="#F2F1F4" />
@@ -44,6 +48,7 @@
         </Setter.Value>
       </Setter>
     </Style>
+    </ResourceDictionary>
   </Window.Resources>
   <DockPanel><Border DockPanel.Dock="Bottom" Background="#202026" BorderBrush="#3A3943" BorderThickness="0,1,0,0">
     <UniformGrid x:Name="Navigation" Columns="3" Height="54">
@@ -154,7 +159,7 @@
     <ScrollViewer Grid.Row="1" x:Name="AboutPage" Style="{StaticResource DeviceScroll}" Visibility="Collapsed">
       <StackPanel HorizontalAlignment="Left" MaxWidth="440">
         <Button Click="BackToSettings" Content="‹  Настройки" HorizontalAlignment="Left"/>
-        <Image Source="/keenetic-client;component/Assets/keenetic-client.ico" Width="48" Height="48" Margin="0,18,0,8" HorizontalAlignment="Left"/>
+        <Image Source="{StaticResource NetworkIllustration}" Stretch="Uniform" MaxWidth="440" Margin="0,16,0,12" AutomationProperties.Name="Роутер и маршруты домашней сети"/>
         <TextBlock Text="keenetic-client" FontSize="26" FontWeight="SemiBold"/>
         <TextBlock x:Name="AppVersion" Foreground="#ACAAB8" Margin="0,2,0,8"/>
         <TextBlock Text="Список устройств домашней сети и управление политиками доступа Keenetic." TextWrapping="Wrap"/>

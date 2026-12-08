@@ -1,0 +1,36 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DrawingImage x:Key="NetworkIllustration">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing>
+                    <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,480,144" RadiusX="14" RadiusY="14"/></GeometryDrawing.Geometry>
+                    <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#292832" Offset="0"/><GradientStop Color="#1D1C23" Offset="1"/>
+                    </LinearGradientBrush></GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <!-- Three routes converge on the router. -->
+                <GeometryDrawing Geometry="M24,110 H75 L103,82 H167 M40,40 H92 L117,65 H162 M300,90 H350 L383,57 H452">
+                    <GeometryDrawing.Pen><Pen Brush="#6E6270" Thickness="1.6"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M56,118 H100 L124,94 H192 M280,104 H362 L390,76 H430">
+                    <GeometryDrawing.Pen><Pen Brush="#FFA95F" Thickness="2"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#FFBC7C" Geometry="M52,118 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0 M426,76 a4,4 0 1 0 8,0 a4,4 0 1 0 -8,0"/>
+                <GeometryDrawing Geometry="M182,68 L181,32 M276,61 L281,22">
+                    <GeometryDrawing.Pen><Pen Brush="#B8AEBD" Thickness="5" StartLineCap="Round" EndLineCap="Round"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#393641" Geometry="M155,79 L251,57 Q255,56 260,58 L314,79 V91 L209,119 L155,96 Z"/>
+                <GeometryDrawing Brush="#595361" Geometry="M155,79 L251,56 Q255,55 260,57 L314,79 L209,107 Z"/>
+                <GeometryDrawing Brush="#302D37" Geometry="M209,107 L314,79 V91 L209,119 Z"/>
+                <GeometryDrawing Geometry="M218,109 l7,-2 m4,-1 l7,-2 m4,-1 l7,-2">
+                    <GeometryDrawing.Pen><Pen Brush="#FFB365" Thickness="2"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M217,81 L233,69 L248,77 M233,69 L235,85">
+                    <GeometryDrawing.Pen><Pen Brush="#DED5E1" Thickness="2"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#FFD09F" Geometry="M230,69 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+</ResourceDictionary>
