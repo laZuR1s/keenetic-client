@@ -30,14 +30,6 @@ public partial class LoginWindow : Window
         Loaded += (_, _) => { if (profile?.Router == previousAddress && profile != null) Submit.Focus(); else Address.Focus(); };
     }
 
-    private void AddressOpened(object? sender, EventArgs e)
-    {
-        if (Address.Template.FindName("PART_Popup", Address) is not System.Windows.Controls.Primitives.Popup popup) return;
-        AddressSpace.SetBinding(HeightProperty, new System.Windows.Data.Binding("ActualHeight") { Source = popup.Child });
-    }
-
-    private void AddressClosed(object? sender, EventArgs e) => AddressSpace.Height = 0;
-
     internal static Uri? ParseAddress(string value)
     {
         var text = value.Trim();

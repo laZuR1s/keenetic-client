@@ -195,9 +195,13 @@
     <ScrollViewer Grid.Row="1" x:Name="AboutPage" Style="{StaticResource DeviceScroll}" Visibility="Collapsed">
       <StackPanel HorizontalAlignment="Left" MaxWidth="440">
         <Button Click="BackToSettings" Content="‹  Настройки" HorizontalAlignment="Left"/>
-        <Image x:Name="AboutIcon" Width="112" Height="112" HorizontalAlignment="Left" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,16,0,12" AutomationProperties.Name="keenetic-client"/>
-        <TextBlock Text="keenetic-client" FontSize="26" FontWeight="SemiBold"/>
-        <TextBlock x:Name="AppVersion" Foreground="#ACAAB8" Margin="0,2,0,8"/>
+        <DockPanel Margin="0,14,0,10">
+          <Image x:Name="AboutIcon" Width="112" Height="112" HorizontalAlignment="Left" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,18,0" AutomationProperties.Name="keenetic-client"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="keenetic-client" FontSize="26" FontWeight="SemiBold"/>
+            <TextBlock x:Name="AppVersion" Foreground="#ACAAB8" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
         <TextBlock Text="Список устройств домашней сети и управление политиками доступа Keenetic." TextWrapping="Wrap"/>
         <TextBlock Text="Контакты" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,8"/>
         <Button Click="OpenLink" Tag="https://github.com/laZuR1s" Content="Александр · @laZuR1s на GitHub"/>

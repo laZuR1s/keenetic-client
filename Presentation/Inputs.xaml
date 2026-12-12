@@ -30,10 +30,11 @@
         <Setter Property="CaretBrush" Value="White"/><Setter Property="SelectionBrush" Value="#99704C"/>
     </Style>
     <Style TargetType="ComboBoxItem">
+        <Setter Property="Padding" Value="10,6"/>
         <Setter Property="Foreground" Value="#F2F1F4"/>
         <Setter Property="Background" Value="#303038"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
-            <Border Background="{TemplateBinding Background}" Padding="10,6"><ContentPresenter/></Border>
+            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
         </ControlTemplate></Setter.Value></Setter>
         <Style.Triggers>
             <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#604934"/></Trigger>
@@ -64,7 +65,10 @@
                 </Popup>
             </Grid>
             <ControlTemplate.Triggers>
-                <Trigger Property="IsEditable" Value="True"><Setter TargetName="Selection" Property="Visibility" Value="Collapsed"/>
+                <Trigger Property="IsEditable" Value="True">
+                    <Setter TargetName="PART_Popup" Property="Placement" Value="Top"/>
+                    <Setter TargetName="PART_Popup" Property="VerticalOffset" Value="-4"/>
+                    <Setter TargetName="Selection" Property="Visibility" Value="Collapsed"/>
                     <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>

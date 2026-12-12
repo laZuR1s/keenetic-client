@@ -8,8 +8,13 @@
         <TextBlock Text="Вход в Keenetic" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,20"/>
         <Label Target="{Binding ElementName=Address}" Foreground="#D3D3DA" Padding="0,0,0,6">Адрес роутера</Label>
         <ComboBox x:Name="Address" IsEditable="True" IsTextSearchEnabled="False" Height="38" Padding="7,0" VerticalContentAlignment="Center"
-                  DropDownOpened="AddressOpened" DropDownClosed="AddressClosed"/>
-        <Border x:Name="AddressSpace" Height="0"/>
+                  MaxDropDownHeight="112">
+            <ComboBox.ItemContainerStyle>
+                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                    <Setter Property="Padding" Value="10,3"/>
+                </Style>
+            </ComboBox.ItemContainerStyle>
+        </ComboBox>
         <Label Target="{Binding ElementName=Username}" Foreground="#D3D3DA" Padding="0,14,0,6">Логин</Label>
         <Grid><TextBox x:Name="Username" Height="38" Padding="7,0" VerticalContentAlignment="Center"/>
         <TextBlock Text="admin" Foreground="#B7B7C4" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False">
