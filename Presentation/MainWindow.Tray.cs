@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Drawing;
 using System.Windows;
 using Forms = System.Windows.Forms;
@@ -19,7 +19,7 @@ public partial class MainWindow
         using var stream = resource.Stream;
         using var image = new Icon(stream, 32, 32);
         trayImage = (Icon)image.Clone();
-        trayMenu = new Forms.ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
+        trayMenu = new TrayMenu();
         trayMenu.Opening += (_, _) => PopulateTray();
         PopulateTray();
         tray = new Forms.NotifyIcon { Icon = trayImage, Text = "keenetic-client", ContextMenuStrip = trayMenu, Visible = true };
@@ -31,7 +31,22 @@ public partial class MainWindow
     {
         while (trayMenu.Items.Count > 0) trayMenu.Items[0].Dispose();
         var primary = Primary;
-        trayMenu.Items.Add(primary?.Name ?? "Основное устройство не выбрано").Enabled = false;
+        trayMenu.Items.Add("Показать keenetic-client", null, (_, _) => RestoreWindow());
+        trayMenu.Items.Add("Закрыть keenetic-client", null, (_, _) =>
+        {
+            if (applyingPolicy || !IsEnabled) return;
+            exitRequested = true;
+            Close();
+        }).Enabled = !applyingPolicy && IsEnabled;
+        trayMenu.Items.Add("Сменить основной клиент…", null, (_, _) =>
+        {
+            RestoreWindow();
+            Navigate(ProfileTab, new RoutedEventArgs());
+            ChoosePrimary();
+        }).Enabled = !busy && IsEnabled && selected == null && devices.Count > 0;
+        trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        var label = primary?.Name ?? (needsLogin ? "Требуется вход в Keenetic" : "Устройство не выбрано");
+        trayMenu.Items.Add($"Политики доступа · {label.Replace("&", "&&")}").Enabled = false;
         if (primary != null)
         {
             foreach (var policy in policies)
@@ -50,21 +65,6 @@ public partial class MainWindow
                 trayMenu.Items.Add(item);
             }
         }
-        else if (needsLogin) trayMenu.Items.Add("Требуется вход в Keenetic").Enabled = false;
-        trayMenu.Items.Add(new Forms.ToolStripSeparator());
-        trayMenu.Items.Add("Сменить основной клиент…", null, (_, _) =>
-        {
-            RestoreWindow();
-            Navigate(ProfileTab, new RoutedEventArgs());
-            ChoosePrimary();
-        }).Enabled = !busy && IsEnabled && selected == null && devices.Count > 0;
-        trayMenu.Items.Add("Открыть окно", null, (_, _) => RestoreWindow());
-        trayMenu.Items.Add("Закрыть приложение", null, (_, _) =>
-        {
-            if (busy || !IsEnabled) return;
-            exitRequested = true;
-            Close();
-        }).Enabled = !busy && IsEnabled;
     }
 
     private void RestoreWindow()
@@ -80,8 +80,8 @@ public partial class MainWindow
     private void CloseToTray(object? sender, CancelEventArgs e)
     {
         if (LoggedOut || exitRequested) return;
-        e.Cancel = true;
-        if (applyingPolicy) return;
+        e.Cancel = applyingPolicy || closeToTray;
+        if (applyingPolicy || !closeToTray) return;
         Hide();
         if (!hintShown)
         {

@@ -9,13 +9,17 @@ internal static partial class Program
     private static partial void ShowClients(Application app, Uri router, CookieContainer cookies, bool retrySavedLoginOnUnauthorized);
     private static partial void ShowLogin(Application app, string? initial, LoginProfile? saved);
 
+    private static bool startHidden;
+
     [STAThread]
     public static void Main(string[] args)
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("Presentation/Inputs.xaml", UriKind.Relative) });
         var profile = LoginProfile.Load();
-        string? address = args.FirstOrDefault() ?? profile?.Router.AbsoluteUri;
+        bool automatic = args.Contains("--startup");
+        startHidden = automatic && args.Contains("--tray") && profile != null;
+        string? address = args.FirstOrDefault(arg => !arg.StartsWith("--")) ?? profile?.Router.AbsoluteUri;
         if (address == null)
         {
             var path = Path.Combine(AppContext.BaseDirectory, ".env");
@@ -40,7 +44,7 @@ internal static partial class Program
                 ShowLogin(app, address, profile);
             profile = null;
         };
-        app.Run();
+        SingleInstance.Run(app, automatic);
     }
 
     private static partial void ShowClients(Application app, Uri router, CookieContainer cookies, bool retrySavedLoginOnUnauthorized)
@@ -54,7 +58,9 @@ internal static partial class Program
             else
                 app.Shutdown();
         };
-        main.Show();
+        if (startHidden) main.StartInTray();
+        else main.Show();
+        startHidden = false;
     }
 
     private static partial void ShowLogin(Application app, string? initial, LoginProfile? saved)

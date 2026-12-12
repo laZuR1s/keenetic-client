@@ -1,5 +1,26 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style x:Key="SettingSwitch" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="#F2F1F4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+            <DockPanel Background="Transparent" MinHeight="42">
+                <Border DockPanel.Dock="Right" x:Name="Rail" CornerRadius="11" Width="40" Height="22" Background="#565560">
+                    <Ellipse x:Name="Knob" Margin="3" Width="16" Fill="#F4F3F6" HorizontalAlignment="Left"/>
+                </Border>
+                <ContentPresenter VerticalAlignment="Center"/>
+            </DockPanel>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter TargetName="Rail" Property="Background" Value="#FFB365"/>
+                    <Setter TargetName="Knob" Property="Fill" Value="#242024"/>
+                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="NavigationTab" TargetType="RadioButton">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Foreground" Value="#B4B2C0"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
@@ -9,12 +30,15 @@
                     <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,0,9,0"/>
                     <ContentPresenter VerticalAlignment="Center"/>
                 </StackPanel>
+                <Border x:Name="FocusLine" HorizontalAlignment="Center" VerticalAlignment="Bottom" Height="2" Width="46" Background="#FFCD92" Visibility="Hidden"/>
                 <Border x:Name="Mark" Width="28" Height="3" Background="#FFB365" CornerRadius="1.5" VerticalAlignment="Top" Visibility="Hidden"/>
             </Grid>
             <ControlTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Background" Value="#2C2B33"/></Trigger>
-                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Hover" Property="BorderBrush" Value="#83818D"/><Setter TargetName="Hover" Property="BorderThickness" Value="1"/></Trigger>
-                <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="#FFB365"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusLine" Property="Visibility" Value="Visible"/></Trigger>
+                <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="#FFB365"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Hover" Property="Background" Value="#343038"/>
+                    <Setter TargetName="Hover" Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="9" ShadowDepth="2" Opacity=".45"/></Setter.Value></Setter></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>

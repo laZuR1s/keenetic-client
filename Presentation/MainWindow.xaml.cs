@@ -33,10 +33,23 @@ public partial class MainWindow : Window
         trySavedLogin = retrySavedLoginOnUnauthorized;
         api = new RouterApi(router, cookies);
         RouterName.Text = router.Authority;
-        Loaded += async (_, _) => await Refresh();
+        LoadSettings();
+        Loaded += InitialRefresh;
         InitializeTray();
         Closed += (_, _) => { DisposeTray(); api.Dispose(); };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && Overlay.IsVisible && !busy) HideCard(); };
+    }
+
+    private async void InitialRefresh(object sender, RoutedEventArgs e)
+    {
+        Loaded -= InitialRefresh;
+        await Refresh();
+    }
+
+    internal void StartInTray()
+    {
+        Loaded -= InitialRefresh;
+        _ = Refresh();
     }
 
     private async Task Refresh()
@@ -132,6 +145,24 @@ public partial class MainWindow : Window
         Cancel.Focus();
     }
 
+    private void NavigationKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.OriginalSource is not RadioButton current) return;
+        var tabs = Navigation.Children;
+        int index = tabs.IndexOf(current);
+        int next = e.Key switch
+        {
+            Key.Left or Key.Up => (index + tabs.Count - 1) % tabs.Count,
+            Key.Right or Key.Down => (index + 1) % tabs.Count,
+            Key.Enter => index,
+            _ => -1
+        };
+        if (next < 0) return;
+        e.Handled = true;
+        tabs[next].Focus();
+        Navigate(tabs[next], e);
+    }
+
     private void Navigate(object sender, RoutedEventArgs e)
     {
         foreach (var (tab, page) in new (RadioButton, FrameworkElement)[] {
@@ -149,6 +180,7 @@ public partial class MainWindow : Window
     {
         SettingsPage.Visibility = Visibility.Collapsed;
         AboutPage.Visibility = Visibility.Visible;
+        AboutIcon.Source ??= LargestIcon();
         Heading.Text = "О приложении";
         AppVersion.Text = $"Версия {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
     }

@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <RootNamespace>KeeneticClients</RootNamespace>
     <ApplicationIcon>Assets/keenetic-client.ico</ApplicationIcon>
     <AssemblyName>keenetic-client</AssemblyName>
