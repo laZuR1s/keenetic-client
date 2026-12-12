@@ -18,7 +18,7 @@
     </Style>
     <ControlTemplate x:Key="TextInput" TargetType="Control">
         <Border CornerRadius="5" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}">
-            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" Focusable="False"/>
+            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False"/>
         </Border>
     </ControlTemplate>
     <Style TargetType="TextBox" BasedOn="{StaticResource Input}">
@@ -54,9 +54,9 @@
                 </ToggleButton>
                 <ContentPresenter x:Name="Selection" Margin="10,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False"
                     Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
-                <TextBox x:Name="PART_EditableTextBox" Margin="2,2,28,2" Background="Transparent" BorderThickness="0" Visibility="Collapsed"
+                <TextBox x:Name="PART_EditableTextBox" Margin="1,1,28,1" Padding="{TemplateBinding Padding}" Background="Transparent" BorderThickness="0" Visibility="Collapsed"
                     IsReadOnly="{TemplateBinding IsReadOnly}" Foreground="{TemplateBinding Foreground}"/>
-                <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+                <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False">
                     <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
                             Background="#303038" BorderBrush="#60606C" BorderThickness="1" CornerRadius="4">
                         <ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>

@@ -148,7 +148,7 @@
       </StackPanel>
     </ScrollViewer>
     <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" Style="{StaticResource DeviceScroll}">
-      <StackPanel Margin="0,0,8,8">
+      <StackPanel Margin="0,0,8,2">
         <Border Background="#202026" Padding="16,6" CornerRadius="12">
           <StackPanel>
             <CheckBox x:Name="AutoStart" Style="{StaticResource SettingSwitch}" Content="Запускать при входе в Windows" Click="SettingsChanged"/>
@@ -157,19 +157,22 @@
             <TextBlock x:Name="SettingsMessage" Style="{StaticResource InlineMessage}" Foreground="#FFBD85" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
-        <WrapPanel Margin="0,14,0,0">
-          <Button x:Name="CheckButton" Click="CheckUpdates" Content="Проверить обновления"/>
+        <Grid Margin="0,12,0,0">
+          <Button x:Name="CheckButton" Click="CheckUpdates" HorizontalAlignment="Left" Content="Проверить обновления"/>
+          <Button x:Name="AboutButton" Click="OpenAbout" HorizontalAlignment="Right" Content="О приложении  ›"/>
+        </Grid>
+        <WrapPanel>
+          <TextBlock x:Name="UpdateMessage" Style="{StaticResource InlineMessage}" Margin="0,8,0,0" Foreground="#C7C6D0" TextWrapping="Wrap"/>
           <Button x:Name="DownloadButton" Click="OpenLink" Tag="https://github.com/laZuR1s/keenetic-client/releases/latest"
-                  Margin="8,0,0,0" Foreground="#FFB365" Visibility="Collapsed" Content="Открыть релиз"/>
+                  Margin="8,6,0,0" Foreground="#FFB365" Visibility="Collapsed" Content="Открыть релиз"/>
         </WrapPanel>
-        <TextBlock x:Name="UpdateMessage" Style="{StaticResource InlineMessage}" Margin="0,8,0,0" Foreground="#C7C6D0" TextWrapping="Wrap"/>
-        <TextBlock Text="В будущих версиях" FontSize="18" FontWeight="SemiBold" Margin="0,20,0,8"/>
+        <TextBlock Text="В будущих версиях" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,6"/>
         <UniformGrid x:Name="FutureActions" Columns="2" SizeChanged="LayoutFutureActions" Margin="-4,0">
           <UniformGrid.Resources>
             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
               <Setter Property="IsEnabled" Value="False"/>
               <Setter Property="Focusable" Value="False"/>
-              <Setter Property="Margin" Value="4"/>
+                <Setter Property="Margin" Value="4,3"/>
               <Setter Property="Foreground" Value="#C4C3CD"/>
               <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
                 <Border CornerRadius="8" Background="#222229" Padding="{TemplateBinding Padding}">
@@ -187,7 +190,6 @@
           <Button Content="Системный журнал"/>
           <Button Content="Проверка связи и маршрута"/>
         </UniformGrid>
-        <Button x:Name="AboutButton" Click="OpenAbout" HorizontalAlignment="Left" Margin="0,16,0,0" Content="О keenetic-client  ›"/>
       </StackPanel>
     </ScrollViewer>
     <ScrollViewer Grid.Row="1" x:Name="AboutPage" Style="{StaticResource DeviceScroll}" Visibility="Collapsed">
