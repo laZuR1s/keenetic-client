@@ -66,8 +66,6 @@
             </Grid>
             <ControlTemplate.Triggers>
                 <Trigger Property="IsEditable" Value="True">
-                    <Setter TargetName="PART_Popup" Property="Placement" Value="Top"/>
-                    <Setter TargetName="PART_Popup" Property="VerticalOffset" Value="-4"/>
                     <Setter TargetName="Selection" Property="Visibility" Value="Collapsed"/>
                     <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/></Trigger>
             </ControlTemplate.Triggers>
