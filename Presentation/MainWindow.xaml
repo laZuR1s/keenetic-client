@@ -163,8 +163,6 @@
         </Grid>
         <WrapPanel>
           <TextBlock x:Name="UpdateMessage" Style="{StaticResource InlineMessage}" Margin="0,8,0,0" Foreground="#C7C6D0" TextWrapping="Wrap"/>
-          <Button x:Name="DownloadButton" Click="OpenLink" Tag="https://github.com/laZuR1s/keenetic-client/releases/latest"
-                  Margin="8,6,0,0" Foreground="#FFB365" Visibility="Collapsed" Content="Открыть релиз"/>
         </WrapPanel>
         <TextBlock Text="В будущих версиях" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,6"/>
         <UniformGrid x:Name="FutureActions" Columns="2" SizeChanged="LayoutFutureActions" Margin="-4,0">

@@ -34,6 +34,7 @@ internal static partial class Program
         }
         app.Startup += (_, _) =>
         {
+            UpdateWindow.CheckAtStartup();
             if (profile != null && LoginWindow.ParseAddress(address ?? "") == profile.Router)
             {
                 var cookies = new CookieContainer();

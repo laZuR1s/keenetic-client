@@ -45,6 +45,15 @@ public partial class MainWindow
             ChoosePrimary();
         }).Enabled = !busy && IsEnabled && selected == null && devices.Count > 0;
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        if (offeredUpdate is { } update)
+        {
+            trayMenu.Items.Add($"Скачать обновление {update.Version.ToString(3)}…", null, (_, _) =>
+            {
+                RestoreWindow();
+                offeredUpdate = null;
+                UpdateWindow.Offer(this, update);
+            }).Enabled = IsEnabled && !busy && selected == null;
+        }
         var label = primary?.Name ?? (needsLogin ? "Требуется вход в Keenetic" : "Устройство не выбрано");
         trayMenu.Items.Add($"Политики доступа · {label.Replace("&", "&&")}").Enabled = false;
         if (primary != null)
@@ -53,18 +62,25 @@ public partial class MainWindow
             {
                 var item = new Forms.ToolStripMenuItem(policy.Name.Replace("&", "&&")) {
                     Checked = policy.Id == primary.PolicyId,
-                    Enabled = !busy && IsEnabled && primary.Registered && policy.Id != primary.PolicyId && !Overlay.IsVisible
+                    Enabled = !busy && IsEnabled && primary.Registered && policy.Id != primary.PolicyId && selected == null
                 };
                 item.Click += async (_, _) =>
                 {
                     if (busy || !IsEnabled || Primary?.Mac != primary.Mac) return;
                     var message = await ChangePolicy(primary, policy);
-                    if (needsLogin) message += " Войдите в Keenetic.";
                     Notify(message);
                 };
                 trayMenu.Items.Add(item);
             }
         }
+    }
+
+    private Release? offeredUpdate;
+
+    internal void AnnounceUpdate(Release release)
+    {
+        offeredUpdate = release;
+        Notify($"Доступна версия {release.Version.ToString(3)}. Откройте обновление в меню трея.");
     }
 
     private void RestoreWindow()

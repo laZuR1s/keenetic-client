@@ -54,15 +54,15 @@ public partial class MainWindow
     private async void CheckUpdates(object sender, RoutedEventArgs e)
     {
         CheckButton.IsEnabled = false;
-        DownloadButton.Visibility = Visibility.Collapsed;
         UpdateMessage.Text = "Проверяю обновления…";
         try
         {
             var latest = await UpdateCheck.Latest();
-            if (latest > UpdateCheck.Current)
+            if (latest.Version > UpdateCheck.Current)
             {
-                UpdateMessage.Text = $"Доступна версия {latest.ToString(3)}.";
-                DownloadButton.Visibility = Visibility.Visible;
+                UpdateMessage.Text = $"Доступна версия {latest.Version.ToString(3)}.";
+                if (IsVisible && IsEnabled) UpdateWindow.Offer(this, latest);
+                else if (!LoggedOut && tray.Visible) AnnounceUpdate(latest);
             }
             else UpdateMessage.Text = $"Установлена актуальная версия {UpdateCheck.Current.ToString(3)}.";
         }
