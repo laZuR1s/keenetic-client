@@ -53,6 +53,12 @@ internal sealed class RouterApi : IDisposable
         http.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
     }
 
+    internal RouterApi(Uri router, HttpMessageHandler transport)
+    {
+        session = new CookieContainer();
+        http = new HttpClient(transport) { BaseAddress = router };
+    }
+
     public async Task SignIn(string login, string password)
     {
         using var challenge = await http.GetAsync("/auth");
@@ -120,8 +126,18 @@ internal sealed class RouterApi : IDisposable
         return devices.OrderByDescending(d => d.Active).ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
+    internal async Task<Traffic> TrafficFor(string mac, int detail)
+    {
+        var batch = new[] { "rxbytes", "txbytes", "rxspeed", "txspeed" }.Select(attribute =>
+            new { show = new { ip = new { hotspot = new { mac, rrd = new { attribute,
+                detail = attribute.EndsWith("speed", StringComparison.Ordinal) ? 0 : detail } } } } }).ToArray();
+        return Traffic.Parse(await Request("/rci/", batch), detail);
+    }
+
     public async Task Apply(Device device, Policy policy, List<Policy> policies)
     {
+        if (!policies.Any(p => p.Id == policy.Id))
+            throw new InvalidOperationException("Политика недоступна. Повторите выбор.");
         var sent = false;
         var confirmed = false;
         Exception? lostReply = null;
@@ -130,13 +146,13 @@ internal sealed class RouterApi : IDisposable
             while (true)
             {
                 var state = await ReadState();
-                policies = state.Policies;
                 var current = state.Devices.SingleOrDefault(x => string.Equals(x.Mac, device.Mac, StringComparison.OrdinalIgnoreCase));
-                if (current?.Registered != true || !policies.Any(p => p.Id == policy.Id))
+                if (current?.Registered != true || !state.Policies.Any(p => p.Id == policy.Id))
                     throw new InvalidOperationException("Устройство или политика недоступны. Повторите выбор.");
                 if (sent && current.PolicyId == policy.Id)
                 {
                     confirmed = true;
+                    lostReply = null;
                     try
                     {
                         await Request("/rci/system/configuration/save", new { });
@@ -152,7 +168,15 @@ internal sealed class RouterApi : IDisposable
                 if (current.PolicyId != device.PolicyId)
                     throw new InvalidOperationException($"Назначение изменилось. Сейчас «{current.PolicyName}». Повторите выбор.");
                 if (sent && lostReply is not HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
-                    throw new InvalidOperationException($"Сейчас «{current.PolicyName}». Изменение не подтверждено. Повторите выбор.");
+                {
+                    var reason = lostReply switch
+                    {
+                        OperationCanceledException => "Истекло время ожидания.",
+                        HttpRequestException => "Связь с роутером прервалась.",
+                        _ => "Изменение не подтверждено."
+                    };
+                    throw new InvalidOperationException($"Сейчас «{current.PolicyName}». {reason} Повторите выбор.");
+                }
 
                 sent = true;
                 lostReply = null;

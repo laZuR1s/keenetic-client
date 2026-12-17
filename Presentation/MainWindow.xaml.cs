@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         LoadSettings();
         Loaded += InitialRefresh;
         InitializeTray();
+        InitializeTraffic();
         Closed += (_, _) => { DisposeTray(); api.Dispose(); };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && Overlay.IsVisible && !busy) HideCard(); };
     }
@@ -190,6 +191,7 @@ public partial class MainWindow : Window
     private void UpdateProfile()
     {
         var primary = Primary;
+        TrackPrimary();
         PrimaryName.Text = primary?.Name ?? (primaryMac == null ? "Выберите основное устройство" : "Основное устройство недоступно");
         PrimaryInfo.Text = primary == null ? "" : $"{(primary.Active ? "В сети" : "Не в сети")}   ·   {primary.PolicyName}";
         ProfilePolicies.Children.Clear();
@@ -197,7 +199,7 @@ public partial class MainWindow : Window
         foreach (var policy in policies)
         {
             var option = new RadioButton { Content = policy.Name, IsChecked = policy.Id == primary.PolicyId,
-                Style = (Style)FindResource("PolicyOption"), Margin = new Thickness(0,4,0,4),
+                Style = (Style)FindResource("PolicyOption"), Margin = new Thickness(0,4,8,4),
                 IsEnabled = primary.Registered && !busy };
             option.Click += async (_, _) =>
             {
@@ -296,13 +298,14 @@ public partial class MainWindow : Window
             message = Explain(ex);
             needsLogin = Unauthorized(ex);
         }
-        if (needsLogin) api.BeginAction(false);
+        bool loginRequested = needsLogin;
+        if (loginRequested) api.BeginAction(false);
         HideCard();
         await Refresh();
         if (!stateFresh && !needsLogin) message += " Список не обновлён.";
         if (saved && stateFresh && devices.Find(d => d.Mac == device.Mac) is { } actual && actual.PolicyId != policy.Id)
             message = $"Назначение снова изменилось. Сейчас «{actual.PolicyName}». Повторите выбор.";
-        if (needsLogin && !message.Contains("вход в Keenetic")) message += " Войдите в Keenetic.";
+        if (needsLogin && !loginRequested) message += " Войдите в Keenetic для обновления списка.";
         Status.Text = message;
         applyingPolicy = false;
         IsEnabled = true;

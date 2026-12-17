@@ -139,12 +139,46 @@
         <TextBlock x:Name="Empty" Grid.Row="1" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#B9B7C2" Margin="20" />
       </Grid>
     </Border>
-    <ScrollViewer Grid.Row="1" x:Name="ProfilePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-      <StackPanel Margin="4">
-        <Button HorizontalAlignment="Left" MinWidth="280" MinHeight="44" Content="Сменить основной клиент…" Click="ChoosePrimaryClick"/>
-        <TextBlock x:Name="PrimaryName" FontSize="26" FontWeight="SemiBold" Margin="0,20,0,4" TextWrapping="Wrap"/>
-        <TextBlock x:Name="PrimaryInfo" Foreground="#B3B1BC" TextWrapping="Wrap"/>
-        <StackPanel HorizontalAlignment="Left" MinWidth="280" x:Name="ProfilePolicies" Margin="0,16,0,0"/>
+    <ScrollViewer Grid.Row="1" x:Name="ProfilePage" Visibility="Collapsed" Style="{StaticResource DeviceScroll}">
+      <StackPanel Margin="0,0,8,2">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Сменить основной клиент…" Click="ChoosePrimaryClick"/>
+          <StackPanel Margin="0,0,12,0">
+            <TextBlock x:Name="PrimaryName" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="PrimaryInfo" Foreground="#B3B1BC" TextWrapping="Wrap"/>
+          </StackPanel>
+        </DockPanel>
+        <WrapPanel x:Name="ProfilePolicies" Margin="0,10,0,10"/>
+        <Border x:Name="TrafficCard" Background="#202026" Padding="16,12" CornerRadius="12" Visibility="Collapsed">
+          <StackPanel>
+            <DockPanel>
+              <ComboBox DockPanel.Dock="Right" Width="128" Height="34" x:Name="Period" SelectedIndex="0">
+                <ComboBoxItem Content="3 минуты"/><ComboBoxItem Content="1 час"/>
+                <ComboBoxItem Content="3 часа"/><ComboBoxItem Content="24 часа"/>
+              </ComboBox>
+              <TextBlock Text="Трафик" VerticalAlignment="Center" FontSize="20" FontWeight="SemiBold"/>
+            </DockPanel>
+            <TextBlock x:Name="TrafficNote" Foreground="#C4C3CE" Style="{StaticResource InlineMessage}" TextWrapping="Wrap"/>
+            <StackPanel x:Name="Measurements" Visibility="Collapsed">
+              <UniformGrid Columns="3" Margin="0,8,0,8">
+                <StackPanel><TextBlock Foreground="#77DCCC" Text="↓ Получено"/><TextBlock x:Name="Received" FontWeight="SemiBold" FontSize="17"/></StackPanel>
+                <StackPanel><TextBlock Foreground="#FFB365" Text="↑ Отправлено"/><TextBlock x:Name="Sent" FontWeight="SemiBold" FontSize="17"/></StackPanel>
+                <StackPanel><TextBlock Foreground="#C4C3CE" Text="Всего"/><TextBlock x:Name="Total" FontWeight="SemiBold" FontSize="17"/></StackPanel>
+              </UniformGrid>
+              <WrapPanel>
+                <TextBlock Text="Общий трафик устройства" FontWeight="SemiBold" Margin="0,0,16,0"/>
+                <TextBlock x:Name="Down" Foreground="#77DCCC" Margin="0,0,12,0"/>
+                <TextBlock x:Name="Up" Foreground="#FFB365"/>
+              </WrapPanel>
+              <Canvas x:Name="Plot" Height="84" Margin="0,10,0,4" ClipToBounds="True" SizeChanged="ResizePlot"/>
+              <DockPanel TextBlock.Foreground="#B3B1BC" TextBlock.FontSize="12">
+                <TextBlock x:Name="RangeStart" DockPanel.Dock="Left"/>
+                <TextBlock Text="Сейчас" DockPanel.Dock="Right"/>
+                <TextBlock x:Name="Scale" TextAlignment="Center"/>
+              </DockPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
       </StackPanel>
     </ScrollViewer>
     <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" Style="{StaticResource DeviceScroll}">
@@ -184,7 +218,7 @@
           <Button Content="Редактор политик"/>
           <Button Content="Замена конфигурации туннеля"/>
           <Button Content="Состояние роутера"/>
-          <Button Content="Трафик и история присутствия"/>
+          <Button Content="История присутствия"/>
           <Button Content="Системный журнал"/>
           <Button Content="Проверка связи и маршрута"/>
         </UniformGrid>
