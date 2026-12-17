@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     internal bool LoggedOut { get; private set; }
     private bool trySavedLogin;
     private bool applyingPolicy;
+    private bool stateFresh;
 
     public MainWindow(Uri router, CookieContainer cookies, bool retrySavedLoginOnUnauthorized = false)
     {
@@ -59,23 +60,10 @@ public partial class MainWindow : Window
         try
         {
             Status.Text = "Получаю данные с роутера…";
-            try { policies = await api.Policies(); }
-            catch (HttpRequestException ex) when (trySavedLogin && ex.StatusCode == HttpStatusCode.Unauthorized)
-            {
-                trySavedLogin = false;
-                var saved = LoginProfile.Load();
-                if (saved?.Router != router) throw;
-                var freshCookies = new CookieContainer();
-                api.Dispose();
-                api = new RouterApi(router, freshCookies);
-                needsLogin = true;
-                await api.SignIn(saved.Login, saved.Password);
-                needsLogin = false;
-                SessionCache.Save(router, freshCookies);
-                policies = await api.Policies();
-            }
-            trySavedLogin = false;
-            devices = await api.Devices(policies);
+            if (!applyingPolicy) api.BeginAction(trySavedLogin && !LoggedOut);
+            trySavedLogin = true;
+            (policies, devices) = await api.ReadState();
+            stateFresh = true;
             Rows.ItemsSource = devices;
             Empty.Text = devices.Count == 0 ? "Роутер вернул пустой список клиентов." : "";
             Status.Text = $"В сети: {devices.Count(d => d.Active)}   ·   Всего: {devices.Count}";
@@ -84,11 +72,16 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            devices = [];
-            Rows.ItemsSource = null;
-            needsLogin = needsLogin || ex is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
-            Empty.Text = needsLogin ? "Войдите в Keenetic, чтобы увидеть устройства." : "Не удалось получить клиентов.";
-            Status.Text = ex.Message;
+            stateFresh = false;
+            needsLogin = Unauthorized(ex);
+            if (needsLogin)
+            {
+                devices = [];
+                Rows.ItemsSource = null;
+            }
+            Rows.IsEnabled = devices.Count > 0;
+            Empty.Text = devices.Count > 0 ? "" : needsLogin ? "Войдите в Keenetic, чтобы увидеть устройства." : "Не удалось получить клиентов.";
+            Status.Text = Explain(ex);
         }
         finally
         {
@@ -264,6 +257,24 @@ public partial class MainWindow : Window
         await ChangePolicy(device, policy);
     }
 
+    private static bool Unauthorized(Exception e) =>
+        e.GetBaseException() is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
+
+    private static string Explain(Exception e)
+    {
+        var cause = e.GetBaseException();
+        var http = e as HttpRequestException ?? e.InnerException as HttpRequestException;
+        var detail = http?.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => "Требуется вход в Keenetic. Проверьте логин и пароль.",
+            HttpStatusCode.Forbidden => "Недостаточно прав на роутере.",
+            _ when e is OperationCanceledException || e.InnerException is OperationCanceledException => "Истекло время ожидания. Повторите попытку.",
+            _ when http != null => "Роутер недоступен. Повторите попытку.",
+            _ => cause.Message
+        };
+        return e is InvalidOperationException && e.InnerException != null ? $"{e.Message} {detail}" : detail;
+    }
+
     private async Task<string> ChangePolicy(Device device, Policy policy)
     {
         busy = true;
@@ -272,19 +283,30 @@ public partial class MainWindow : Window
         Apply.IsEnabled = Cancel.IsEnabled = Choices.IsEnabled = false;
         CardMessage.Text = "Сохраняю политику…";
         string message;
+        bool saved = false;
         try
         {
+            api.BeginAction(!LoggedOut);
             await api.Apply(device, policy, policies);
+            saved = true;
             message = $"{device.Name} — {policy.Name}. Изменение сохранено.";
         }
-        catch (Exception ex) { message = $"Проверьте состояние устройства. {ex.Message}"; }
-        busy = false;
+        catch (Exception ex)
+        {
+            message = Explain(ex);
+            needsLogin = Unauthorized(ex);
+        }
+        if (needsLogin) api.BeginAction(false);
+        HideCard();
+        await Refresh();
+        if (!stateFresh && !needsLogin) message += " Список не обновлён.";
+        if (saved && stateFresh && devices.Find(d => d.Mac == device.Mac) is { } actual && actual.PolicyId != policy.Id)
+            message = $"Назначение снова изменилось. Сейчас «{actual.PolicyName}». Повторите выбор.";
+        if (needsLogin && !message.Contains("вход в Keenetic")) message += " Войдите в Keenetic.";
+        Status.Text = message;
         applyingPolicy = false;
         IsEnabled = true;
         Cancel.IsEnabled = true;
-        HideCard();
-        await Refresh();
-        Status.Text = message + "  " + Status.Text;
         return message;
     }
 }

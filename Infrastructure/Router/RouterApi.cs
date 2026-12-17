@@ -9,8 +9,43 @@ namespace KeeneticClients;
 internal sealed class RouterApi : IDisposable
 {
     private readonly HttpClient http;
+    private readonly CookieContainer session;
+    private bool canRecover;
+    private bool disposed;
+    internal Func<LoginProfile?> SavedLogin { get; init; } = LoginProfile.Load;
+
+    internal void BeginAction(bool allowRecovery = true) => canRecover = allowRecovery;
+
+    private async Task Recover()
+    {
+        canRecover = false;
+        var router = http.BaseAddress!;
+        if (disposed || SavedLogin() is not { } profile || profile.Router != router)
+            throw new HttpRequestException("Войдите в Keenetic.", null, HttpStatusCode.Unauthorized);
+        foreach (Cookie cookie in session.GetAllCookies()) cookie.Expired = true;
+        await SignIn(profile.Login, profile.Password);
+        if (!disposed) SessionCache.Save(router, session);
+    }
+
+    internal async Task<(List<Policy> Policies, List<Device> Devices)> ReadState()
+    {
+        while (true)
+        {
+            try
+            {
+                var available = await Policies();
+                return (available, await Devices(available));
+            }
+            catch (HttpRequestException e) when (canRecover && e.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                await Recover();
+            }
+        }
+    }
+
     public RouterApi(Uri router, CookieContainer cookies)
     {
+        session = cookies;
         http = new HttpClient(new HttpClientHandler { CookieContainer = cookies, AllowAutoRedirect = false, UseProxy = false })
             { BaseAddress = router, Timeout = TimeSpan.FromSeconds(12) };
         http.DefaultRequestHeaders.Referrer = router;
@@ -35,7 +70,7 @@ internal sealed class RouterApi : IDisposable
             System.Text.Encoding.UTF8.GetBytes(challenges.Single() + digest)));
         using var result = await http.PostAsJsonAsync("/auth", new { login, password = proof });
         if (result.StatusCode == HttpStatusCode.Unauthorized)
-            throw new InvalidOperationException("Keenetic отклонил вход. Проверьте логин и пароль.");
+            throw new HttpRequestException("Keenetic отклонил вход. Проверьте логин и пароль.", null, HttpStatusCode.Unauthorized);
         result.EnsureSuccessStatusCode();
         await Policies();
     }
@@ -87,16 +122,69 @@ internal sealed class RouterApi : IDisposable
 
     public async Task Apply(Device device, Policy policy, List<Policy> policies)
     {
-        var current = (await Devices(policies)).SingleOrDefault(x => x.Mac == device.Mac);
-        if (current?.Registered != true || current.PolicyId != device.PolicyId)
-            throw new InvalidOperationException("Карточка изменилась. Обновите список и повторите выбор.");
-        if (policy.Id == "") await Request("/rci/ip/hotspot/host/policy", new { mac = device.Mac, no = true });
-        else await Request("/rci/ip/hotspot/host", new { mac = device.Mac, policy = policy.Id });
-        if (!(await Devices(policies)).Any(x => x.Mac == device.Mac && x.PolicyId == policy.Id))
-            throw new InvalidOperationException("Роутер не подтвердил выбранную политику.");
-        try { await Request("/rci/system/configuration/save", new { }); }
-        catch (Exception e) { throw new InvalidOperationException("Политика применена, но сохранение после перезапуска не подтверждено.", e); }
+        var sent = false;
+        var confirmed = false;
+        Exception? lostReply = null;
+        try
+        {
+            while (true)
+            {
+                var state = await ReadState();
+                policies = state.Policies;
+                var current = state.Devices.SingleOrDefault(x => string.Equals(x.Mac, device.Mac, StringComparison.OrdinalIgnoreCase));
+                if (current?.Registered != true || !policies.Any(p => p.Id == policy.Id))
+                    throw new InvalidOperationException("Устройство или политика недоступны. Повторите выбор.");
+                if (sent && current.PolicyId == policy.Id)
+                {
+                    confirmed = true;
+                    try
+                    {
+                        await Request("/rci/system/configuration/save", new { });
+                        return;
+                    }
+                    catch (HttpRequestException e) when (canRecover && e.StatusCode == HttpStatusCode.Unauthorized)
+                    {
+                        await Recover();
+                        continue; // Confirm the assignment again before saving.
+                    }
+                }
+                confirmed = false;
+                if (current.PolicyId != device.PolicyId)
+                    throw new InvalidOperationException($"Назначение изменилось. Сейчас «{current.PolicyName}». Повторите выбор.");
+                if (sent && lostReply is not HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
+                    throw new InvalidOperationException($"Сейчас «{current.PolicyName}». Изменение не подтверждено. Повторите выбор.");
+
+                sent = true;
+                lostReply = null;
+                try
+                {
+                    if (policy.Id == "") await Request("/rci/ip/hotspot/host/policy", new { mac = device.Mac, no = true });
+                    else await Request("/rci/ip/hotspot/host", new { mac = device.Mac, policy = policy.Id });
+                }
+                catch (HttpRequestException e) when (canRecover && e.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    lostReply = e;
+                    await Recover();
+                }
+                catch (Exception e) when (e is TaskCanceledException or JsonException or HttpRequestException { StatusCode: null or >= HttpStatusCode.InternalServerError })
+                {
+                    lostReply = e; // Reconcile an ambiguous write without blindly submitting it twice.
+                }
+            }
+        }
+        catch (Exception e) when (confirmed)
+        {
+            throw new InvalidOperationException("Политика применена, сохранение после перезапуска не подтверждено.", e);
+        }
+        catch (Exception e) when (sent && e is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            throw new InvalidOperationException("Результат назначения не подтверждён.", e);
+        }
     }
 
-    public void Dispose() => http.Dispose();
+    public void Dispose()
+    {
+        disposed = true;
+        http.Dispose();
+    }
 }
