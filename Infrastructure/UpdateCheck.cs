@@ -16,20 +16,29 @@ internal static class UpdateCheck
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     internal static Version Current => typeof(UpdateCheck).Assembly.GetName().Version!;
 
+    // TOKEN_STATISTICS starts with TokenId and AuthenticationId (two 64-bit LUIDs).
+    // AuthenticationId is shared by processes in the same Windows logon session.
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetTokenInformation(Microsoft.Win32.SafeHandles.SafeAccessTokenHandle token,
+        int informationClass, byte[] buffer, int length, out int returned);
+
     internal static bool FirstLaunch()
     {
         try
         {
             using var identity = WindowsIdentity.GetCurrent();
-            var logon = identity.Groups?.OfType<SecurityIdentifier>().FirstOrDefault(s => s.Value.StartsWith("S-1-5-5-", StringComparison.Ordinal));
-            if (logon == null) return false;
+            const int tokenStatistics = 10;
+            var buffer = new byte[128];
+            if (!GetTokenInformation(identity.AccessToken, tokenStatistics, buffer, buffer.Length, out var length) || length < 16)
+                return true;
+            var logon = Convert.ToHexString(buffer.AsSpan(8, 8));
             using var key = Registry.CurrentUser.CreateSubKey(@"Software\keenetic-client\Checks", true, RegistryOptions.Volatile);
-            if (key.GetValue(logon.Value) != null) return false;
-            key.SetValue(logon.Value, 1);
+            if (key.GetValue(logon) != null) return false;
+            key.SetValue(logon, 1);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        { return false; }
+        { return true; }
     }
 
     internal static async Task<Release> Latest()

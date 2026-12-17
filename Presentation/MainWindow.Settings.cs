@@ -54,6 +54,7 @@ public partial class MainWindow
     private async void CheckUpdates(object sender, RoutedEventArgs e)
     {
         CheckButton.IsEnabled = false;
+        offeredUpdate = null;
         UpdateMessage.Text = "Проверяю обновления…";
         try
         {

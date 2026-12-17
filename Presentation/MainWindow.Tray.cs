@@ -56,6 +56,14 @@ public partial class MainWindow
         }
         var label = primary?.Name ?? (needsLogin ? "Требуется вход в Keenetic" : "Устройство не выбрано");
         trayMenu.Items.Add($"Политики доступа · {label.Replace("&", "&&")}").Enabled = false;
+        if (needsLogin)
+        {
+            trayMenu.Items.Add("Войти в Keenetic…", null, (_, _) =>
+            {
+                RestoreWindow();
+                ActionClick(this, new RoutedEventArgs());
+            }).Enabled = !busy && IsEnabled;
+        }
         if (primary != null)
         {
             foreach (var policy in policies)
