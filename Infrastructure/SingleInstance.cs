@@ -10,20 +10,37 @@ internal static class SingleInstance
     // Keep this name stable across versions and installations within the same desktop session.
     private const string ActivationName = @"Local\keenetic-client.show-window";
 
+    private const string UpgradePrefix = @"Local\keenetic-client.upgrade.";
+
     internal static void Run(Application app, bool automatic)
     {
+        // Serialize competing launches, but never hold the gate during the UI loop.
+        using var gate = new Mutex(false, ActivationName + ".startup");
+        try { if (!gate.WaitOne(TimeSpan.FromSeconds(45))) return; }
+        catch (AbandonedMutexException) { }
         using var signal = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationName, out bool first);
-        if (!first)
+        EventWaitHandle upgrade;
+        try
         {
-            if (!automatic)
+            if (first)
             {
-                AllowOwnerForeground();
-                signal.Set();
+                if (ActivateLegacyWindow(automatic)) return;
             }
-            return;
+            else if (!TakeOver(automatic, signal)) return;
+            upgrade = new EventWaitHandle(false, EventResetMode.AutoReset, UpgradePrefix + Environment.ProcessId);
         }
+        finally { gate.ReleaseMutex(); }
 
-        if (ActivateLegacyWindow(automatic)) return;
+        using var ownerSignal = upgrade;
+        var replacement = ThreadPool.RegisterWaitForSingleObject(ownerSignal, (_, _) =>
+        {
+            app.Dispatcher.InvokeAsync(() =>
+            {
+                if (app.Windows.OfType<Window>().Any(w => w.IsVisible && w != app.MainWindow)) return;
+                if (app.MainWindow is MainWindow main) main.ExitForUpgrade();
+                else if (app.MainWindow is LoginWindow login && login.Submit.IsEnabled) login.Close();
+            });
+        }, null, Timeout.Infinite, false);
         var registration = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) =>
         {
             app.Dispatcher.InvokeAsync(() =>
@@ -37,7 +54,54 @@ internal static class SingleInstance
             });
         }, null, Timeout.Infinite, false);
         try { app.Run(); }
-        finally { registration.Unregister(null); }
+        finally { registration.Unregister(null); replacement.Unregister(null); }
+    }
+
+    private static bool TakeOver(bool automatic, EventWaitHandle signal)
+    {
+        bool newer = false;
+        try
+        {
+            using var owner = PreviousClient.Find(UpgradePrefix);
+            if (owner != null)
+            {
+                var info = owner.MainModule!.FileVersionInfo;
+                var running = new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart);
+                newer = UpdateCheck.Current > running;
+                if (newer)
+                {
+                    if (EventWaitHandle.TryOpenExisting(UpgradePrefix + owner.Id, out var request))
+                    {
+                        using (request)
+                        {
+                            for (int i = 0; i < 60; i++)
+                            {
+                                request.Set();
+                                if (owner.WaitForExit(500)) return true;
+                            }
+                        }
+                    }
+                    else if (running == new Version(0, 2, 1, 0) &&
+                             Task.Run(() => PreviousClient.CloseLegacy(owner)).GetAwaiter().GetResult())
+                        return true;
+                }
+                if (owner.HasExited) return true;
+                if (!automatic) AllowSetForegroundWindow(owner.Id);
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception
+            or UnauthorizedAccessException or COMException or TimeoutException or ArgumentException
+            or System.Windows.Automation.ElementNotAvailableException or System.Windows.Automation.ElementNotEnabledException)
+        {
+            // If the existing instance cannot be identified or closed, preserve it.
+        }
+        if (!automatic)
+        {
+            AllowOwnerForeground();
+            signal.Set();
+            if (newer) MessageBox.Show("Старая версия занята или не может закрыться. Завершите операцию, выберите «Закрыть keenetic-client» в трее и снова запустите новую версию.", "keenetic-client");
+        }
+        return false;
     }
 
     private static IEnumerable<int> OtherClients()

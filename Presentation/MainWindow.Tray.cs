@@ -91,6 +91,13 @@ public partial class MainWindow
         Notify($"Доступна версия {release.Version.ToString(3)}. Откройте обновление в меню трея.");
     }
 
+    internal void ExitForUpgrade()
+    {
+        if (busy || applyingPolicy || !IsEnabled || selected != null || LoggedOut) return;
+        exitRequested = true;
+        Close();
+    }
+
     private void RestoreWindow()
     {
         Show();

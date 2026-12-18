@@ -16,25 +16,25 @@ internal static partial class Program
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("Presentation/Inputs.xaml", UriKind.Relative) });
-        var profile = LoginProfile.Load();
         bool automatic = args.Contains("--startup");
-        startHidden = automatic && args.Contains("--tray") && profile != null;
-        string? address = args.FirstOrDefault(arg => !arg.StartsWith("--")) ?? profile?.Router.AbsoluteUri;
-        if (address == null)
-        {
-            var path = Path.Combine(AppContext.BaseDirectory, ".env");
-            try
-            {
-                if (File.Exists(path))
-                    address = File.ReadLines(path).Select(line => line.Split('=', 2))
-                        .Where(pair => pair.Length == 2 && pair[0].Trim() == "KEENETIC_URL")
-                        .Select(pair => pair[1].Trim().Trim('"')).LastOrDefault();
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { address = null; }
-        }
         app.Startup += (_, _) =>
         {
             UpdateWindow.CheckAtStartup();
+            var profile = LoginProfile.Load();
+            startHidden = automatic && args.Contains("--tray") && profile != null;
+            string? address = args.FirstOrDefault(arg => !arg.StartsWith("--")) ?? profile?.Router.AbsoluteUri;
+            if (address == null)
+            {
+                var path = Path.Combine(AppContext.BaseDirectory, ".env");
+                try
+                {
+                    if (File.Exists(path))
+                        address = File.ReadLines(path).Select(line => line.Split('=', 2))
+                            .Where(pair => pair.Length == 2 && pair[0].Trim() == "KEENETIC_URL")
+                            .Select(pair => pair[1].Trim().Trim('"')).LastOrDefault();
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { address = null; }
+            }
             if (profile != null && LoginWindow.ParseAddress(address ?? "") == profile.Router)
             {
                 var cookies = new CookieContainer();
