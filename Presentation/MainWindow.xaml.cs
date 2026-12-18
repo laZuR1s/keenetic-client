@@ -176,7 +176,7 @@ public partial class MainWindow : Window
         AboutPage.Visibility = Visibility.Visible;
         AboutIcon.Source ??= LargestIcon();
         Heading.Text = "О приложении";
-        AppVersion.Text = $"Версия {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
+        AppVersion.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)}";
     }
 
     private void BackToSettings(object sender, RoutedEventArgs e) => Navigate(SettingsTab, e);

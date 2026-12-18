@@ -15,6 +15,7 @@ internal static class UpdateCheck
     private const string Repository = "laZuR1s/keenetic-client";
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
     internal static Version Current => typeof(UpdateCheck).Assembly.GetName().Version!;
+    internal static string Format(Version version) => version.Revision > 0 ? version.ToString() : version.ToString(3);
 
     // TOKEN_STATISTICS starts with TokenId and AuthenticationId (two 64-bit LUIDs).
     // AuthenticationId is shared by processes in the same Windows logon session.
@@ -45,7 +46,7 @@ internal static class UpdateCheck
     {
         using var request = new HttpRequestMessage(HttpMethod.Get,
             $"https://api.github.com/repos/{Repository}/releases/latest");
-        request.Headers.UserAgent.ParseAdd($"keenetic-client/{Current.ToString(3)}");
+        request.Headers.UserAgent.ParseAdd($"keenetic-client/{Format(Current)}");
         using var response = await Client.SendAsync(request);
         response.EnsureSuccessStatusCode();
         return Parse(await response.Content.ReadAsStringAsync());
@@ -118,7 +119,7 @@ internal static class UpdateCheck
             for (int n = 0; ; n++)
             {
                 var suffix = n == 0 ? "" : $" ({n})";
-                var file = Path.Combine(folder, $"keenetic-client-{release.Version.ToString(3)}{suffix}.exe");
+                var file = Path.Combine(folder, $"keenetic-client-{Format(release.Version)}{suffix}.exe");
                 try { File.Move(temp, file); return file; }
                 catch (IOException) when (File.Exists(file)) { }
             }

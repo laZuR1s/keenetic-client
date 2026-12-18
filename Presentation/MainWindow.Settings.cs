@@ -10,6 +10,7 @@ public partial class MainWindow
 
     private void LoadSettings()
     {
+        if (UpdateWindow.Available is { } update) ShowUpdate(update);
         try
         {
             var settings = StartupSettings.Read();
@@ -51,26 +52,41 @@ public partial class MainWindow
         }
     }
 
+    internal void ShowUpdate(Release release)
+    {
+        if (release.Asset == null || release.Digest == null)
+        {
+            CheckButton.Tag = null;
+            UpdateMessage.Text = "Сборка Windows x64 недоступна";
+            return;
+        }
+        CheckButton.Tag = release;
+        UpdateMessage.Text = $"Версия {UpdateCheck.Format(release.Version)}";
+    }
+
     private async void CheckUpdates(object sender, RoutedEventArgs e)
     {
+        if (CheckButton.Tag is Release release)
+        {
+            UpdateWindow.DownloadNow(this, release);
+            return;
+        }
         CheckButton.IsEnabled = false;
-        offeredUpdate = null;
-        UpdateMessage.Text = "Проверяю обновления…";
+        UpdateMessage.Text = "Проверяю…";
         try
         {
             var latest = await UpdateCheck.Latest();
             if (latest.Version > UpdateCheck.Current)
             {
-                UpdateMessage.Text = $"Доступна версия {latest.Version.ToString(3)}.";
-                if (IsVisible && IsEnabled) UpdateWindow.Offer(this, latest);
-                else if (!LoggedOut && tray.Visible) AnnounceUpdate(latest);
+                ShowUpdate(latest);
+                if (!IsVisible && !LoggedOut && tray.Visible) AnnounceUpdate(latest);
             }
-            else UpdateMessage.Text = $"Установлена актуальная версия {UpdateCheck.Current.ToString(3)}.";
+            else UpdateMessage.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)} актуальна";
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException
             or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            UpdateMessage.Text = "Не удалось получить версию с GitHub. Повторите попытку позже.";
+            UpdateMessage.Text = "GitHub недоступен. Повторите попытку позже.";
         }
         finally { CheckButton.IsEnabled = true; }
     }

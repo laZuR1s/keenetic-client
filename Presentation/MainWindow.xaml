@@ -192,12 +192,31 @@
           </StackPanel>
         </Border>
         <Grid Margin="0,12,0,0">
-          <Button x:Name="CheckButton" Click="CheckUpdates" HorizontalAlignment="Left" Content="Проверить обновления"/>
-          <Button x:Name="AboutButton" Click="OpenAbout" HorizontalAlignment="Right" Content="О приложении  ›"/>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Button x:Name="CheckButton" Click="CheckUpdates" MinWidth="192">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Content" Value="Скачать релиз"/>
+                <Setter Property="Background" Value="#FFB365"/>
+                <Setter Property="Foreground" Value="#17171B"/>
+                <Style.Triggers>
+                  <Trigger Property="Tag" Value="{x:Null}">
+                    <Setter Property="Content" Value="Проверить обновления"/>
+                    <Setter Property="Background" Value="#29292F"/>
+                    <Setter Property="Foreground" Value="#F2F1F4"/>
+                  </Trigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <TextBlock Grid.Column="1" x:Name="UpdateMessage" Margin="12,0" VerticalAlignment="Center"
+                     Foreground="#C7C6D0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+          <Button Grid.Column="2" x:Name="AboutButton" Click="OpenAbout" Content="О приложении  ›"/>
         </Grid>
-        <WrapPanel>
-          <TextBlock x:Name="UpdateMessage" Style="{StaticResource InlineMessage}" Margin="0,8,0,0" Foreground="#C7C6D0" TextWrapping="Wrap"/>
-        </WrapPanel>
         <TextBlock Text="В будущих версиях" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,6"/>
         <UniformGrid x:Name="FutureActions" Columns="2" SizeChanged="LayoutFutureActions" Margin="-4,0">
           <UniformGrid.Resources>

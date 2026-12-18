@@ -45,12 +45,11 @@ public partial class MainWindow
             ChoosePrimary();
         }).Enabled = !busy && IsEnabled && selected == null && devices.Count > 0;
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
-        if (offeredUpdate is { } update)
+        if (CheckButton.Tag is Release update)
         {
-            trayMenu.Items.Add($"Скачать обновление {update.Version.ToString(3)}…", null, (_, _) =>
+            trayMenu.Items.Add($"Скачать обновление {UpdateCheck.Format(update.Version)}…", null, (_, _) =>
             {
                 RestoreWindow();
-                offeredUpdate = null;
                 UpdateWindow.Offer(this, update);
             }).Enabled = IsEnabled && !busy && selected == null;
         }
@@ -83,12 +82,10 @@ public partial class MainWindow
         }
     }
 
-    private Release? offeredUpdate;
-
     internal void AnnounceUpdate(Release release)
     {
-        offeredUpdate = release;
-        Notify($"Доступна версия {release.Version.ToString(3)}. Откройте обновление в меню трея.");
+        ShowUpdate(release);
+        Notify($"Доступна версия {UpdateCheck.Format(release.Version)}. Откройте обновление в меню трея.");
     }
 
     internal void ExitForUpgrade()

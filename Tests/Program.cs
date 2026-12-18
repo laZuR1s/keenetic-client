@@ -45,6 +45,9 @@ var json = JsonSerializer.Serialize(new { tag_name = "v1.2.3", draft = false, pr
     new { name = "keenetic-client.exe", size = bytes.Length, digest,
         browser_download_url = "https://github.com/laZuR1s/keenetic-client/releases/download/v1.2.3/keenetic-client.exe" } } });
 var release = UpdateCheck.Parse(json);
+var patch = UpdateCheck.Parse(json.Replace("v1.2.3", "v1.2.3.1"));
+Check(patch.Version > release.Version && UpdateCheck.Format(patch.Version) == "1.2.3.1" &&
+    UpdateCheck.Format(release.Version) == "1.2.3", "four-part hotfix version and regular release");
 Check(release.Asset != null && release.Version > UpdateCheck.Current &&
     UpdateCheck.Parse(json.Replace("github.com", "other.invalid")).Asset == null, "release asset selection");
 var dir = Directory.CreateTempSubdirectory("keenetic-check-");
