@@ -25,20 +25,28 @@
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
             <Grid Background="Transparent">
-                <Border x:Name="Hover" Background="Transparent" Margin="4" CornerRadius="8"/>
+                <Border x:Name="Hover" Background="Transparent" Margin="3" CornerRadius="23" BorderThickness="1"/>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal">
                     <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" Margin="0,0,9,0"/>
                     <ContentPresenter VerticalAlignment="Center"/>
                 </StackPanel>
                 <Border x:Name="FocusLine" HorizontalAlignment="Center" VerticalAlignment="Bottom" Height="2" Width="46" Background="#FFCD92" Visibility="Hidden"/>
-                <Border x:Name="Mark" Width="28" Height="3" Background="#FFB365" CornerRadius="1.5" VerticalAlignment="Top" Visibility="Hidden"/>
             </Grid>
             <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Background" Value="#2C2B33"/></Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Background" Value="#15FFFFFF"/></Trigger>
                 <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusLine" Property="Visibility" Value="Visible"/></Trigger>
-                <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="#FFB365"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/>
-                    <Setter TargetName="Hover" Property="Background" Value="#343038"/>
-                    <Setter TargetName="Hover" Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="9" ShadowDepth="2" Opacity=".45"/></Setter.Value></Setter></Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Foreground" Value="#FFCB91"/>
+                    <Setter TargetName="Hover" Property="BorderBrush" Value="#80FFCC99"/>
+                    <Setter TargetName="Hover" Property="Background"><Setter.Value>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0.12,1">
+                            <GradientStop Color="#60FFE2BF" Offset="0"/>
+                            <GradientStop Color="#29FFB363" Offset=".34"/>
+                            <GradientStop Color="#18FF9750" Offset=".8"/>
+                            <GradientStop Color="#42FFC586" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Setter.Value></Setter>
+                </Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>

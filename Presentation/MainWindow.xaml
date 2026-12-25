@@ -48,7 +48,7 @@
     </ResourceDictionary>
   </Window.Resources>
   <Grid>
-  <DockPanel x:Name="Body"><Border x:Name="NavigationBar" DockPanel.Dock="Bottom" Background="#F2202026" BorderBrush="#3A3943" BorderThickness="0,1,0,0">
+  <DockPanel x:Name="Body"><Border x:Name="NavigationBar" DockPanel.Dock="Bottom" Background="#202026" BorderBrush="#3A3943" BorderThickness="1" CornerRadius="26" Padding="2" Margin="20,0,20,14">
     <UniformGrid x:Name="Navigation" PreviewKeyDown="NavigationKeyDown" Columns="3" Height="54">
       <RadioButton x:Name="ClientsTab" Style="{StaticResource NavigationTab}" Tag="&#xE772;" Click="Navigate" Content="Клиенты"/>
       <RadioButton x:Name="ProfileTab" Style="{StaticResource NavigationTab}" Tag="&#xE77B;" Click="Navigate" Content="Мой профиль"/>
@@ -183,7 +183,7 @@
     </ScrollViewer>
     <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" Style="{StaticResource DeviceScroll}">
       <StackPanel Margin="0,0,8,2">
-        <Border Background="#202026" Padding="16,6" CornerRadius="12">
+        <Border x:Name="SettingsPanel" Background="#202026" Padding="16,6" CornerRadius="16" BorderThickness="1">
           <StackPanel>
             <CheckBox x:Name="AutoStart" Style="{StaticResource SettingSwitch}" Content="Запускать при входе в Windows" Click="SettingsChanged"/>
             <CheckBox x:Name="StartMinimized" Style="{StaticResource SettingSwitch}" Content="Запускать свёрнутым" Click="SettingsChanged"/>

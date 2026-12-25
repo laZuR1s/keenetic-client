@@ -10,7 +10,7 @@ internal static class WindowAppearance
 {
     private static Rect? previous;
     private static bool maximized;
-    internal static bool Effects => !SystemParameters.HighContrast && SystemParameters.ClientAreaAnimation &&
+    internal static bool Effects => !SystemParameters.HighContrast &&
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","EnableTransparency",1) is not 0;
 
     internal static void Restore(Window w)
@@ -39,7 +39,6 @@ internal static class WindowAppearance
         {
             main.HeaderHolder.Children.Remove(main.HeaderActions);
             caption.Actions.Content = main.HeaderActions;
-            if (!Effects) main.NavigationBar.Background = Brushes.Black;
         }
         var dock = new DockPanel();
         DockPanel.SetDock(caption,Dock.Top);
@@ -47,7 +46,9 @@ internal static class WindowAppearance
         dock.Children.Add(content);
         var frame = new Border { Child = dock };
         window.StateChanged += (_,_) => frame.Padding = new Thickness(window.WindowState == WindowState.Maximized ? 7 : 0);
-        window.Content = new Grid { Children = { frame } };
+        var root = new Grid { Children = { frame } };
+        window.Content = root;
+        if (Effects) Glass.Apply(window,root,caption);
         window.Closing += (_,_) =>
         {
             if (window.Owner != null || window is not (LoginWindow or MainWindow) || !window.IsVisible) return;

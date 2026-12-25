@@ -52,12 +52,6 @@ public partial class MainWindow : Window
                 Dismiss();
             }
         };
-        if (WindowAppearance.Effects)
-        {
-            foreach (var panel in new[] { Card, Surface, NavigationBar })
-                panel.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 3, Opacity = .32 };
-            Surface.Background = Card.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(249,37,37,44));
-        }
         Closing += (_,e) =>
         {
             if (UpdateWindow.Restarting) return;
@@ -320,11 +314,14 @@ public partial class MainWindow : Window
     private void BlockPage()
     {
         previousFocus = Keyboard.FocusedElement;
+        // Размываем только страницу под диалогом, чтобы текст и иконки оставались резкими.
+        if (WindowAppearance.Effects) Body.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 12 };
         Body.IsEnabled = HeaderActions.IsEnabled = false;
     }
 
     private void RestorePage()
     {
+        Body.Effect = null;
         Body.IsEnabled = HeaderActions.IsEnabled = true;
         if (previousFocus != null) Keyboard.Focus(previousFocus);
         previousFocus = null;
