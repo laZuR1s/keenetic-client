@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 
 namespace KeeneticClients;
 
-internal sealed class RouterApi : IDisposable
+internal sealed partial class RouterApi : IDisposable
 {
     private readonly HttpClient http;
     private readonly CookieContainer session;
@@ -16,9 +16,37 @@ internal sealed class RouterApi : IDisposable
 
     internal void BeginAction(bool allowRecovery = true) => canRecover = allowRecovery;
 
-    private async Task Recover()
+    internal event Action<bool>? Recovering;
+    private Task? recovery;
+    private int epoch;
+    private bool rejected;
+
+    private Task Recover()
     {
         canRecover = false;
+        if (recovery is { IsCompleted: false }) return recovery;
+        if (rejected || disposed) throw new HttpRequestException("Требуется вход.", null, HttpStatusCode.Unauthorized);
+        return recovery = Authenticate();
+    }
+
+    private async Task Authenticate()
+    {
+        Recovering?.Invoke(true);
+        try
+        {
+            await RestoreSession();
+            epoch++;
+        }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            rejected = true;
+            throw;
+        }
+        finally { Recovering?.Invoke(false); }
+    }
+
+    private async Task RestoreSession()
+    {
         var router = http.BaseAddress!;
         if (disposed || SavedLogin() is not { } profile || profile.Router != router)
             throw new HttpRequestException("Войдите в Keenetic.", null, HttpStatusCode.Unauthorized);
@@ -27,21 +55,28 @@ internal sealed class RouterApi : IDisposable
         if (!disposed) SessionCache.Save(router, session);
     }
 
-    internal async Task<(List<Policy> Policies, List<Device> Devices)> ReadState()
+    private async Task<T> AuthorizedRead<T>(Func<Task<T>> read, bool independent = false)
     {
-        while (true)
+        ObjectDisposedException.ThrowIf(disposed,this);
+        var before = epoch;
+        if (recovery is { IsCompleted: false } pending) await pending;
+        try { return await read(); }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
         {
-            try
+            if (before == epoch)
             {
-                var available = await Policies();
-                return (available, await Devices(available));
-            }
-            catch (HttpRequestException e) when (canRecover && e.StatusCode == HttpStatusCode.Unauthorized)
-            {
+                if (!independent && !canRecover) throw;
                 await Recover();
             }
+            return await read();
         }
     }
+
+    internal Task<(List<Policy> Policies, List<Device> Devices)> ReadState() => AuthorizedRead(async () =>
+    {
+        var available = await Policies();
+        return (available, await Devices(available));
+    });
 
     public RouterApi(Uri router, CookieContainer cookies)
     {
@@ -131,7 +166,7 @@ internal sealed class RouterApi : IDisposable
         var batch = new[] { "rxbytes", "txbytes", "rxspeed", "txspeed" }.Select(attribute =>
             new { show = new { ip = new { hotspot = new { mac, rrd = new { attribute,
                 detail = attribute.EndsWith("speed", StringComparison.Ordinal) ? 0 : detail } } } } }).ToArray();
-        return Traffic.Parse(await Request("/rci/", batch), detail);
+        return await AuthorizedRead(async () => Traffic.Parse(await Request("/rci/", batch), detail), true);
     }
 
     public async Task Apply(Device device, Policy policy, List<Policy> policies)

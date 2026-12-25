@@ -26,20 +26,73 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         WindowAppearance.SetDarkCaption(this);
+        Activated += (_,_) => RefreshIfStale();
+        StateChanged += (_,_) => RefreshIfStale();
         this.router = router;
         try { primaryMac = PrimaryDevice.Read(router); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         { MessageBox.Show(ex.Message, "Основное устройство"); }
         Navigate(ClientsTab, new RoutedEventArgs());
         trySavedLogin = retrySavedLoginOnUnauthorized;
-        api = new RouterApi(router, cookies);
+        api = Connect(cookies);
         RouterName.Text = router.Authority;
         LoadSettings();
         Loaded += InitialRefresh;
         InitializeTray();
         InitializeTraffic();
-        Closed += (_, _) => { DisposeTray(); api.Dispose(); };
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && Overlay.IsVisible && !busy) HideCard(); };
+        Closed += (_, _) => { lifetime.Cancel(); DisposeTray(); api.Dispose(); };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && ModalOpen && !Choices.IsDropDownOpen)
+            {
+                e.Handled = true;
+                Dismiss();
+            }
+        };
+        if (WindowAppearance.Effects)
+        {
+            foreach (var panel in new[] { Card, Surface, NavigationBar })
+                panel.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 3, Opacity = .32 };
+            Surface.Background = Card.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(249,37,37,44));
+        }
+        Closing += (_,e) =>
+        {
+            if (UpdateWindow.Restarting) return;
+            if (ModalOpen) { e.Cancel = true; Dismiss(); }
+        };
+    }
+
+    private readonly CancellationTokenSource lifetime = new();
+    private long updated = -60000;
+    private bool retryPending;
+    private bool refreshing;
+    private RouterApi Connect(CookieContainer cookies)
+    {
+        var client = new RouterApi(router,cookies);
+        client.Recovering += active =>
+        {
+            if (lifetime.IsCancellationRequested || client != api) return;
+            if (active) Status.Text = "Обновляю данные…";
+            else if (Status.Text == "Обновляю данные…") Status.Text = "";
+        };
+        return client;
+    }
+
+    private void RefreshIfStale()
+    {
+        if (!IsLoaded || !IsVisible || WindowState == WindowState.Minimized || busy || needsLogin ||
+            ModalOpen || lifetime.IsCancellationRequested || Environment.TickCount64 - updated < 30000) return;
+        _ = Refresh();
+    }
+
+    private async Task RetryRead()
+    {
+        if (retryPending) return;
+        retryPending = true;
+        try { await Task.Delay(15000,lifetime.Token); }
+        catch (OperationCanceledException) { return; }
+        finally { retryPending = false; }
+        if (!stateFresh && !busy && !needsLogin && !ModalOpen && !LoggedOut) await Refresh();
     }
 
     private async void InitialRefresh(object sender, RoutedEventArgs e)
@@ -56,6 +109,8 @@ public partial class MainWindow : Window
 
     private async Task Refresh()
     {
+        if (refreshing || lifetime.IsCancellationRequested) return;
+        refreshing = true;
         busy = true;
         Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = false;
         try
@@ -64,6 +119,8 @@ public partial class MainWindow : Window
             if (!applyingPolicy) api.BeginAction(trySavedLogin && !LoggedOut);
             trySavedLogin = true;
             (policies, devices) = await api.ReadState();
+            if (lifetime.IsCancellationRequested) return;
+            updated = Environment.TickCount64;
             stateFresh = true;
             Rows.ItemsSource = devices;
             Empty.Text = devices.Count == 0 ? "Роутер вернул пустой список клиентов." : "";
@@ -73,7 +130,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            if (lifetime.IsCancellationRequested) return;
             stateFresh = false;
+            if (ex is OperationCanceledException or HttpRequestException { StatusCode: null }) _ = RetryRead();
             needsLogin = Unauthorized(ex);
             if (needsLogin)
             {
@@ -86,6 +145,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            refreshing = false;
             busy = false;
             UpdateProfile();
             Action.Content = needsLogin ? "Войти в Keenetic" : "Обновить";
@@ -99,9 +159,12 @@ public partial class MainWindow : Window
         if (needsLogin)
         {
             var login = new LoginWindow(router.AbsoluteUri, LoginProfile.Load(), router) { Owner = this };
-            if (login.ShowDialog() != true) return;
+            if (WindowAppearance.Modal(this,login) != true) return;
             api.Dispose();
-            api = new RouterApi(router, login.Cookies);
+            generation++;
+            loadingTraffic = false;
+            poll.Stop();
+            api = Connect(login.Cookies);
             needsLogin = false;
         }
         await Refresh();
@@ -126,6 +189,7 @@ public partial class MainWindow : Window
     {
         if (busy || Rows.SelectedItem is not Device d) return;
         selected = d;
+        BlockPage();
         Navigation.IsEnabled = false;
         DeviceName.Text = d.Name;
         DeviceInfo.Text = string.Join("   ·   ", new[] { d.Active ? "В сети" : "Не в сети", d.Ip, d.Mac }.Where(s => s.Length > 0));
@@ -166,7 +230,7 @@ public partial class MainWindow : Window
             tab.IsChecked = tab == sender;
         }
         AboutPage.Visibility = Visibility.Collapsed;
-        Heading.Text = ((RadioButton)sender).Content.ToString();
+        if (sender == ProfileTab) RefreshIfStale();
         UpdateProfile();
     }
 
@@ -175,7 +239,6 @@ public partial class MainWindow : Window
         SettingsPage.Visibility = Visibility.Collapsed;
         AboutPage.Visibility = Visibility.Visible;
         AboutIcon.Source ??= LargestIcon();
-        Heading.Text = "О приложении";
         AppVersion.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)}";
     }
 
@@ -214,8 +277,9 @@ public partial class MainWindow : Window
     private void ChoosePrimary()
     {
         if (busy) return;
-        var picker = new DevicePicker(devices, Primary) { Owner = this };
-        if (picker.ShowDialog() == true && picker.Selected is Device device) SetPrimary(device);
+        var picker = new DevicePicker(devices, Primary);
+        picker.Accepted += device => { CloseLayer(); SetPrimary(device); };
+        ShowLayer(picker);
     }
 
     private void SetPrimary(Device device)
@@ -241,6 +305,59 @@ public partial class MainWindow : Window
     private void ChoiceChanged(object sender, SelectionChangedEventArgs e) => UpdateApply();
     private void UpdateApply() => Apply.IsEnabled = !busy && selected?.Registered == true && Choices.SelectedItem is Policy choice && choice.Id != selected.PolicyId;
 
+    private IInputElement? previousFocus;
+    private TunnelWizard? Wizard => Surface.Child as TunnelWizard;
+    private bool ModalOpen => Overlay.Visibility == Visibility.Visible || Layer.Visibility == Visibility.Visible || OwnedWindows.Count > 0;
+    internal bool CanUpdate => !busy && !applyingPolicy && !ModalOpen && !LoggedOut;
+    internal bool WasInTray { get; private set; }
+
+    private void BlockPage()
+    {
+        previousFocus = Keyboard.FocusedElement;
+        Body.IsEnabled = HeaderActions.IsEnabled = false;
+    }
+
+    private void RestorePage()
+    {
+        Body.IsEnabled = HeaderActions.IsEnabled = true;
+        if (previousFocus != null) Keyboard.Focus(previousFocus);
+        previousFocus = null;
+    }
+
+    private void ShowLayer(UIElement view)
+    {
+        BlockPage();
+        Surface.Child = view;
+        Layer.Visibility = Visibility.Visible;
+        view.Focus();
+    }
+
+    private void CloseLayer()
+    {
+        Layer.Visibility = Visibility.Collapsed;
+        Surface.Child = null;
+        RestorePage();
+        RefreshIfStale();
+    }
+
+    private void OnBackdrop(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource != sender) return;
+        e.Handled = true;
+        Dismiss();
+    }
+
+    private void Dismiss()
+    {
+        if (busy || applyingPolicy || Wizard?.CanLeave() == false) return;
+        if (Layer.IsVisible) CloseLayer();
+        else if (selected != null)
+        {
+            if (Apply.IsEnabled && MessageBox.Show(this,"Отменить выбор политики?",Title,MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            HideCard();
+        }
+    }
+
     private void HideCard()
     {
         Overlay.Visibility = Visibility.Collapsed;
@@ -248,10 +365,11 @@ public partial class MainWindow : Window
         Navigation.IsEnabled = true;
         Rows.SelectedItem = null;
         Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = true;
+        RestorePage();
         Rows.Focus();
     }
 
-    private void CancelClick(object sender, RoutedEventArgs e) => HideCard();
+    private void CancelClick(object sender, RoutedEventArgs e) => Dismiss();
 
     private async void ApplyClick(object sender, RoutedEventArgs e)
     {
@@ -300,7 +418,7 @@ public partial class MainWindow : Window
         }
         bool loginRequested = needsLogin;
         if (loginRequested) api.BeginAction(false);
-        HideCard();
+        if (selected != null) HideCard();
         await Refresh();
         if (!stateFresh && !needsLogin) message += " Список не обновлён.";
         if (saved && stateFresh && devices.Find(d => d.Mac == device.Mac) is { } actual && actual.PolicyId != policy.Id)

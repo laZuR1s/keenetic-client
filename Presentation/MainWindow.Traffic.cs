@@ -57,9 +57,11 @@ public partial class MainWindow
         bool retry = true;
         try
         {
-            if (busy) return;
-            var result = await api.TrafficFor(target.Mac, target.Detail);
-            if (generation != id) return;
+            if (busy || ModalOpen || needsLogin) return;
+            var source = api;
+            var result = await source.TrafficFor(target.Mac, target.Detail);
+            if (generation != id || source != api || LoggedOut) return;
+            poll.Interval = TimeSpan.FromSeconds(3);
             if (!result.Received.Any(x => x.HasValue) && !result.Sent.Any(x => x.HasValue))
                 throw new System.Text.Json.JsonException();
             traffic = result;
@@ -85,9 +87,15 @@ public partial class MainWindow
         {
             if (generation != id) return;
             Measurements.Visibility = Visibility.Collapsed;
+            if (Unauthorized(e))
+            {
+                needsLogin = true;
+                Action.Content = "Войти в Keenetic";
+            }
+            poll.Interval = TimeSpan.FromSeconds(15);
             TrafficNote.Text = e switch
             {
-                HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Сеанс истёк. Нажмите «Обновить».",
+                HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Не удалось восстановить сеанс. Войдите в Keenetic.",
                 HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "Недостаточно прав для просмотра статистики.",
                 HttpRequestException { StatusCode: null } or OperationCanceledException => "Роутер не отвечает. Повторяю запрос…",
                 _ => "Keenetic не предоставил статистику за этот период."

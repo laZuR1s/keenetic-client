@@ -15,8 +15,14 @@ public partial class MainWindow
         {
             var settings = StartupSettings.Read();
             AutoStart.IsChecked = settings.Enabled;
-            StartMinimized.IsEnabled = settings.Enabled;
+            AutoStart.IsEnabled = !settings.Disabled;
+            bool mismatch = settings.Configured && !settings.Matches(Environment.ProcessPath!);
+            StartMinimized.IsEnabled = settings.Enabled && !mismatch;
             StartMinimized.IsChecked = settings.Hidden;
+            StartupPath.Text = (settings.Configured ? settings.Description : "") +
+                (settings.Disabled ? " · Отключено в Windows" : "") +
+                (mismatch ? $"\nНовый путь — {Environment.ProcessPath}" : "");
+            RepairStartup.Visibility = mismatch ? Visibility.Visible : Visibility.Collapsed;
             closeToTray = settings.CloseToTray;
             HideOnClose.IsChecked = closeToTray;
         }
@@ -32,7 +38,13 @@ public partial class MainWindow
         SettingsMessage.Text = "";
         try
         {
-            if (sender == HideOnClose)
+            if (sender == RepairStartup)
+            {
+                var entry = StartupSettings.Read();
+                if (entry.Configured) StartupSettings.SetStartup(true, entry.Hidden);
+                LoadSettings();
+            }
+            else if (sender == HideOnClose)
             {
                 StartupSettings.SetCloseToTray(HideOnClose.IsChecked == true);
                 closeToTray = HideOnClose.IsChecked == true;
@@ -41,7 +53,7 @@ public partial class MainWindow
             {
                 var enabled = AutoStart.IsChecked == true;
                 StartupSettings.SetStartup(enabled, StartMinimized.IsChecked == true);
-                StartMinimized.IsEnabled = enabled;
+                LoadSettings();
                 if (!enabled) StartMinimized.IsChecked = false;
             }
         }
@@ -68,18 +80,17 @@ public partial class MainWindow
     {
         if (CheckButton.Tag is Release release)
         {
-            UpdateWindow.DownloadNow(this, release);
+            UpdateWindow.Offer(this, release, true);
             return;
         }
         CheckButton.IsEnabled = false;
         UpdateMessage.Text = "Проверяю…";
         try
         {
-            var latest = await UpdateCheck.Latest();
+            var latest = await UpdateCheck.Check();
             if (latest.Version > UpdateCheck.Current)
             {
-                ShowUpdate(latest);
-                if (!IsVisible && !LoggedOut && tray.Visible) AnnounceUpdate(latest);
+                UpdateWindow.Found(latest, true);
             }
             else UpdateMessage.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)} актуальна";
         }

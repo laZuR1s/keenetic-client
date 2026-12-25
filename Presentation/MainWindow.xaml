@@ -47,7 +47,8 @@
     </Style>
     </ResourceDictionary>
   </Window.Resources>
-  <DockPanel><Border DockPanel.Dock="Bottom" Background="#202026" BorderBrush="#3A3943" BorderThickness="0,1,0,0">
+  <Grid>
+  <DockPanel x:Name="Body"><Border x:Name="NavigationBar" DockPanel.Dock="Bottom" Background="#F2202026" BorderBrush="#3A3943" BorderThickness="0,1,0,0">
     <UniformGrid x:Name="Navigation" PreviewKeyDown="NavigationKeyDown" Columns="3" Height="54">
       <RadioButton x:Name="ClientsTab" Style="{StaticResource NavigationTab}" Tag="&#xE772;" Click="Navigate" Content="Клиенты"/>
       <RadioButton x:Name="ProfileTab" Style="{StaticResource NavigationTab}" Tag="&#xE77B;" Click="Navigate" Content="Мой профиль"/>
@@ -58,14 +59,13 @@
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <DockPanel Margin="0,0,0,22">
-      <Button x:Name="Logout" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Click="LogoutClick">Выйти</Button>
-      <Button x:Name="Action" DockPanel.Dock="Right" VerticalAlignment="Center" Click="ActionClick">Обновить</Button>
-      <StackPanel>
-        <TextBlock x:Name="Heading" Text="Клиенты" FontSize="34" FontWeight="SemiBold" />
-        <TextBlock x:Name="RouterName" Foreground="#AAA9B4" Margin="1,4,0,0" />
+    <Grid x:Name="HeaderHolder" Margin="0,0,0,12">
+      <StackPanel x:Name="HeaderActions" Orientation="Horizontal">
+        <Button x:Name="Action" Style="{StaticResource {x:Type Button}}" Click="ActionClick">Обновить</Button>
+        <Button x:Name="Logout" Style="{StaticResource {x:Type Button}}" Margin="8,0,0,0" Click="LogoutClick">Выйти</Button>
       </StackPanel>
-    </DockPanel>
+      <TextBlock x:Name="RouterName" Foreground="#AAA9B4"/>
+    </Grid>
     <Border x:Name="ClientsPage" Grid.Row="1" Background="#202026" CornerRadius="16" BorderBrush="#393941" BorderThickness="1" Padding="8">
       <Grid>
         <Grid.RowDefinitions>
@@ -188,6 +188,8 @@
             <CheckBox x:Name="AutoStart" Style="{StaticResource SettingSwitch}" Content="Запускать при входе в Windows" Click="SettingsChanged"/>
             <CheckBox x:Name="StartMinimized" Style="{StaticResource SettingSwitch}" Content="Запускать свёрнутым" Click="SettingsChanged"/>
             <CheckBox x:Name="HideOnClose" Style="{StaticResource SettingSwitch}" Content="Сворачивать в трей при закрытии" Click="SettingsChanged"/>
+            <TextBlock x:Name="StartupPath" Style="{StaticResource InlineMessage}" TextWrapping="Wrap" FontSize="13" Foreground="#BBBAC6"/>
+            <Button x:Name="RepairStartup" Content="Исправить автозапуск" Click="SettingsChanged" HorizontalAlignment="Left" Margin="0,6" Visibility="Collapsed"/>
             <TextBlock x:Name="SettingsMessage" Style="{StaticResource InlineMessage}" Foreground="#FFBD85" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
@@ -200,7 +202,7 @@
           <Button x:Name="CheckButton" Click="CheckUpdates" MinWidth="192">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Content" Value="Скачать релиз"/>
+                <Setter Property="Content" Value="Обновить"/>
                 <Setter Property="Background" Value="#FFB365"/>
                 <Setter Property="Foreground" Value="#17171B"/>
                 <Style.Triggers>
@@ -217,6 +219,12 @@
                      Foreground="#C7C6D0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
           <Button Grid.Column="2" x:Name="AboutButton" Click="OpenAbout" Content="О приложении  ›"/>
         </Grid>
+        <TextBlock Text="Туннель и маршруты" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,8"/>
+        <WrapPanel>
+          <Button Content="Загрузить конфигурацию" Click="ImportTunnel" Margin="0,0,8,6"/>
+          <Button Content="Обновить маршруты" Click="ImportRoutes" Margin="0,0,8,6"/>
+          <Button Content="История" Click="TunnelHistory" Margin="0,0,0,6"/>
+        </WrapPanel>
         <TextBlock Text="В будущих версиях" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,6"/>
         <UniformGrid x:Name="FutureActions" Columns="2" SizeChanged="LayoutFutureActions" Margin="-4,0">
           <UniformGrid.Resources>
@@ -235,7 +243,6 @@
           <Button Content="Управление устройствами"/>
           <Button Content="Групповая смена политики"/>
           <Button Content="Редактор политик"/>
-          <Button Content="Замена конфигурации туннеля"/>
           <Button Content="Состояние роутера"/>
           <Button Content="История присутствия"/>
           <Button Content="Системный журнал"/>
@@ -261,8 +268,10 @@
       </StackPanel>
     </ScrollViewer>
     <TextBlock x:Name="Status" Grid.Row="2" Margin="0,13,0,0" Foreground="#BBB9C4" TextWrapping="Wrap" />
-    <Border x:Name="Overlay" Grid.RowSpan="3" Background="#CC121216" Visibility="Collapsed">
-      <Border MaxWidth="440" Background="#24242B" BorderBrush="#44434D" BorderThickness="1" CornerRadius="18" Padding="27" VerticalAlignment="Center" Margin="14">
+  </Grid>
+  </DockPanel>
+    <Border x:Name="Overlay" Background="#BB09090E" Visibility="Collapsed" MouseLeftButtonDown="OnBackdrop">
+      <Border x:Name="Card" MaxWidth="440" Background="#24242B" BorderBrush="#44434D" BorderThickness="1" CornerRadius="18" Padding="27" VerticalAlignment="Center" Margin="14">
         <StackPanel>
           <TextBlock x:Name="DeviceName" FontSize="27" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock x:Name="DeviceInfo" Foreground="#B3B1BC" Margin="0,5,0,22" />
@@ -280,5 +289,8 @@
         </StackPanel>
       </Border>
     </Border>
+    <Border x:Name="Layer" Background="#BB09090E" Visibility="Collapsed" MouseLeftButtonDown="OnBackdrop">
+      <Border x:Name="Surface" MaxWidth="640" MaxHeight="610" Margin="20" Padding="20" CornerRadius="16" Background="#25252C" BorderBrush="#464650" BorderThickness="1"/>
+    </Border>
   </Grid>
-</DockPanel></Window>
+</Window>

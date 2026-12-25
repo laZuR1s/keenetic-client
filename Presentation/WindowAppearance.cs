@@ -1,22 +1,68 @@
-﻿using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shell;
+using Microsoft.Win32;
 
 namespace KeeneticClients;
 
 internal static class WindowAppearance
 {
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    private static Rect? previous;
+    private static bool maximized;
+    internal static bool Effects => !SystemParameters.HighContrast && SystemParameters.ClientAreaAnimation &&
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","EnableTransparency",1) is not 0;
+
+    internal static void Restore(Window w)
+    {
+        if (previous is not { } bounds || bounds.IsEmpty) return;
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Left = bounds.Left;
+        w.Top = bounds.Top;
+        w.Width = bounds.Width;
+        w.Height = bounds.Height;
+        if (maximized) w.WindowState = WindowState.Maximized;
+    }
 
     internal static void SetDarkCaption(Window window)
     {
-        window.SourceInitialized += (_, _) =>
+        WindowChrome.SetWindowChrome(window, new WindowChrome
         {
-            int enabled = 1;
-            var handle = new WindowInteropHelper(window).Handle;
-            if (DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int)) != 0)
-                DwmSetWindowAttribute(handle, 19, ref enabled, sizeof(int));
+            CaptionHeight = 48, GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0),
+            ResizeBorderThickness = new Thickness(window.ResizeMode == ResizeMode.NoResize ? 0 : 6),
+            UseAeroCaptionButtons = false
+        });
+        var caption = new Caption(window);
+        var content = (UIElement)window.Content;
+        window.Content = null;
+        if (window is MainWindow main)
+        {
+            main.HeaderHolder.Children.Remove(main.HeaderActions);
+            caption.Actions.Content = main.HeaderActions;
+            if (!Effects) main.NavigationBar.Background = Brushes.Black;
+        }
+        var dock = new DockPanel();
+        DockPanel.SetDock(caption,Dock.Top);
+        dock.Children.Add(caption);
+        dock.Children.Add(content);
+        var frame = new Border { Child = dock };
+        window.StateChanged += (_,_) => frame.Padding = new Thickness(window.WindowState == WindowState.Maximized ? 7 : 0);
+        window.Content = new Grid { Children = { frame } };
+        window.Closing += (_,_) =>
+        {
+            if (window.Owner != null || window is not (LoginWindow or MainWindow) || !window.IsVisible) return;
+            maximized = window.WindowState == WindowState.Maximized;
+            previous = window.WindowState == WindowState.Normal
+                ? new Rect(window.Left,window.Top,window.ActualWidth,window.ActualHeight) : window.RestoreBounds;
         };
+    }
+
+    internal static bool? Modal(Window owner, Window dialog)
+    {
+        var grid = (Grid)owner.Content;
+        var veil = new Border { Background = new SolidColorBrush(Color.FromArgb(166,10,10,14)) };
+        grid.Children.Add(veil);
+        try { return dialog.ShowDialog(); }
+        finally { grid.Children.Remove(veil); }
     }
 }

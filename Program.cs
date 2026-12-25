@@ -14,14 +14,20 @@ internal static partial class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (Maintenance.Handle(args)) return;
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("Presentation/Inputs.xaml", UriKind.Relative) });
         bool automatic = args.Contains("--startup");
         app.Startup += (_, _) =>
         {
-            UpdateWindow.CheckAtStartup();
+            app.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() =>
+            {
+                Deployment.Acknowledge(args);
+                UpdateWindow.CheckAtStartup();
+                _ = Task.Run(async () => { await Task.Delay(5000); try { Deployment.Cleanup(); } catch (IOException) { } });
+            }));
             var profile = LoginProfile.Load();
-            startHidden = automatic && args.Contains("--tray") && profile != null;
+            startHidden = (automatic || args.Any(a => a.StartsWith("--installed="))) && args.Contains("--tray") && profile != null;
             string? address = args.FirstOrDefault(arg => !arg.StartsWith("--")) ?? profile?.Router.AbsoluteUri;
             if (address == null)
             {
@@ -52,6 +58,7 @@ internal static partial class Program
     {
         var main = new MainWindow(router, cookies, retrySavedLoginOnUnauthorized);
         app.MainWindow = main;
+        WindowAppearance.Restore(main);
         main.Closed += (_, _) =>
         {
             if (main.LoggedOut)
@@ -67,6 +74,8 @@ internal static partial class Program
     private static partial void ShowLogin(Application app, string? initial, LoginProfile? saved)
     {
         var login = new LoginWindow(initial, saved);
+        app.MainWindow = login;
+        WindowAppearance.Restore(login);
         if (login.ShowDialog() == true)
             ShowClients(app, login.Router!, login.Cookies, false);
         else

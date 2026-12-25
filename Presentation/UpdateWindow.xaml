@@ -26,7 +26,7 @@
     <ProgressBar x:Name="Progress" Visibility="Collapsed" Foreground="#FFB365" Height="6" Margin="0,0,0,16"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
       <Button x:Name="Later" Content="Позже" IsCancel="True" Margin="0,0,8,0"/>
-      <Button x:Name="Download" Background="#FFB365" Foreground="#17171B" Content="Скачать" Click="DownloadClick"/>
+      <Button x:Name="Download" Background="#FFB365" Foreground="#17171B" Content="Обновить" Click="DownloadClick"/>
     </StackPanel>
   </StackPanel>
 </Window>

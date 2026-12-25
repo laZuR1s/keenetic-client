@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>keenetic-client-setup</AssemblyName>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.3.0</Version>
+    <ApplicationIcon>../Assets/keenetic-client.ico</ApplicationIcon>
+    <Payload Condition="'$(Payload)'==''">../Builds/Previews/0.3/keenetic-client.exe</Payload>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Infrastructure/Deployment.cs;../Infrastructure/Storage/StartupSettings.cs"/>
+    <EmbeddedResource Include="$(Payload)" LogicalName="client.exe"/>
+  </ItemGroup>
+</Project>

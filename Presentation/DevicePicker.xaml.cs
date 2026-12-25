@@ -1,9 +1,9 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace KeeneticClients;
 
-public partial class DevicePicker : Window
+public partial class DevicePicker : UserControl
 {
     private readonly IReadOnlyList<Device> devices;
     internal Device? Selected => Results.SelectedItem as Device;
@@ -11,7 +11,7 @@ public partial class DevicePicker : Window
     {
         this.devices = devices;
         InitializeComponent();
-        WindowAppearance.SetDarkCaption(this);
+
         Filter(null, null);
         Results.SelectedItem = current;
         Loaded += (_, _) => Search.Focus();
@@ -28,5 +28,6 @@ public partial class DevicePicker : Window
     }
 
     private void SelectionChanged(object sender, SelectionChangedEventArgs e) => Choose.IsEnabled = Selected != null;
-    private void Accept(object sender, RoutedEventArgs e) { if (Selected != null) DialogResult = true; }
+    internal event Action<Device>? Accepted;
+    private void Accept(object sender, RoutedEventArgs e) { if (Selected is { } device) Accepted?.Invoke(device); }
 }

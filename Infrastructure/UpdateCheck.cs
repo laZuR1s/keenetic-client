@@ -1,9 +1,6 @@
-using Microsoft.Win32;
 using System.IO;
 using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Security.Principal;
 using System.Text.Json;
 
 namespace KeeneticClients;
@@ -17,30 +14,10 @@ internal static class UpdateCheck
     internal static Version Current => typeof(UpdateCheck).Assembly.GetName().Version!;
     internal static string Format(Version version) => version.Revision > 0 ? version.ToString() : version.ToString(3);
 
-    // TOKEN_STATISTICS starts with TokenId and AuthenticationId (two 64-bit LUIDs).
-    // AuthenticationId is shared by processes in the same Windows logon session.
-    [DllImport("advapi32.dll", SetLastError = true)]
-    private static extern bool GetTokenInformation(Microsoft.Win32.SafeHandles.SafeAccessTokenHandle token,
-        int informationClass, byte[] buffer, int length, out int returned);
-
-    internal static bool FirstLaunch()
-    {
-        try
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            const int tokenStatistics = 10;
-            var buffer = new byte[128];
-            if (!GetTokenInformation(identity.AccessToken, tokenStatistics, buffer, buffer.Length, out var length) || length < 16)
-                return true;
-            var logon = Convert.ToHexString(buffer.AsSpan(8, 8));
-            using var key = Registry.CurrentUser.CreateSubKey(@"Software\keenetic-client\Checks", true, RegistryOptions.Volatile);
-            if (key.GetValue(logon) != null) return false;
-            key.SetValue(logon, 1);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        { return true; }
-    }
+    internal static string AssetName => Deployment.Installed ? Deployment.Setup : Deployment.Client;
+    private static Task<Release>? checking;
+    internal static Task<Release> Check()
+        => checking is { IsCompleted: false } ? checking : checking = Latest();
 
     internal static async Task<Release> Latest()
     {
@@ -61,10 +38,10 @@ internal static class UpdateCheck
             !Version.TryParse(tag?.TrimStart('v', 'V'), out var v))
             throw new JsonException("Неизвестный формат версии.");
         var version = new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
-        var expected = new Uri($"https://github.com/{Repository}/releases/download/{tag}/keenetic-client.exe");
+        var expected = new Uri($"https://github.com/{Repository}/releases/download/{tag}/{AssetName}");
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
-            if (asset.GetProperty("name").GetString() != "keenetic-client.exe" ||
+            if (asset.GetProperty("name").GetString() != AssetName ||
                 asset.GetProperty("browser_download_url").GetString() != expected.AbsoluteUri ||
                 asset.GetProperty("size").GetInt64() is not (> 0 and <= 524288000)) continue;
             return new(version, expected, asset.GetProperty("size").GetInt64(),
@@ -73,13 +50,10 @@ internal static class UpdateCheck
         return new(version, null, 0, null);
     }
 
-    [DllImport("shell32.dll", PreserveSig = false)]
-    private static extern void SHGetKnownFolderPath(in Guid id, uint flags, IntPtr token,
-        [MarshalAs(UnmanagedType.LPWStr)] out string path);
-
     internal static async Task<string> Download(Release release, IProgress<int> progress, CancellationToken token)
     {
-        SHGetKnownFolderPath(new Guid("374DE290-123F-4565-9164-39C4925E467B"), 0, IntPtr.Zero, out var folder);
+        string folder = Path.Combine(Deployment.TempRoot, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
         using var request = new HttpRequestMessage(HttpMethod.Get, release.Asset);
         request.Headers.UserAgent.ParseAdd("keenetic-client");
         using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
@@ -119,7 +93,7 @@ internal static class UpdateCheck
             for (int n = 0; ; n++)
             {
                 var suffix = n == 0 ? "" : $" ({n})";
-                var file = Path.Combine(folder, $"keenetic-client-{Format(release.Version)}{suffix}.exe");
+                var file = Path.Combine(folder, Path.GetFileNameWithoutExtension(AssetName) + suffix + ".exe");
                 try { File.Move(temp, file); return file; }
                 catch (IOException) when (File.Exists(file)) { }
             }

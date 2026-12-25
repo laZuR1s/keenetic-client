@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace KeeneticClients;
 
@@ -8,41 +8,72 @@ public partial class UpdateWindow : Window
 {
     private readonly CancellationTokenSource stop = new();
     private Release release;
-    private string? file;
     internal static Release? Available { get; private set; }
+    private static Version? seen;
+    private static bool showing, pending, installing;
+    internal static bool Restarting { get; private set; }
+    private static readonly DispatcherTimer deferred = new() { Interval = TimeSpan.FromMilliseconds(800) };
 
     internal static async void CheckAtStartup()
     {
+        deferred.Tick += (_,_) => Present();
+        int delay = 5;
+        while (Application.Current != null)
+        {
+            try
+            {
+                var latest = await UpdateCheck.Check();
+                if (latest.Version > UpdateCheck.Current) Found(latest);
+                return;
+            }
+            catch (Exception)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(delay));
+                delay = Math.Min(delay * 2, 120);
+            }
+        }
+    }
+
+    internal static void Found(Release latest, bool manual = false)
+    {
+        if (Application.Current == null || Restarting) return;
+        Available = latest;
+        if (Application.Current.MainWindow is MainWindow main)
+        {
+            main.ShowUpdate(latest);
+            if (!main.IsVisible || main.WindowState == WindowState.Minimized) main.AnnounceUpdate(latest);
+        }
+        if (showing || (!manual && seen == latest.Version)) return;
+        pending = true;
+        deferred.Start();
+        Present();
+    }
+
+    private static void Present()
+    {
+        if (!pending || showing || Available == null) return;
+        var owner = Application.Current?.MainWindow;
+        if (owner is not (MainWindow or LoginWindow) || !owner.IsVisible || !owner.IsEnabled ||
+            owner.WindowState == WindowState.Minimized || owner is MainWindow { CanUpdate: false } ||
+            owner is LoginWindow login && !login.Submit.IsEnabled) return;
+        Offer(owner, Available);
+    }
+
+    internal static void Offer(Window owner, Release latest, bool start = false)
+    {
+        if (showing || Restarting) return;
+        if (owner is MainWindow { CanUpdate: false }) { Found(latest, true); return; }
+        showing = true;
+        pending = false;
+        deferred.Stop();
+        seen = latest.Version;
         try
         {
-            if (!UpdateCheck.FirstLaunch()) return;
-            var latest = await UpdateCheck.Latest();
-            if (latest.Version <= UpdateCheck.Current || Application.Current == null) return;
-            Available = latest;
-            if (Application.Current.MainWindow is MainWindow settings)
-            {
-                settings.ShowUpdate(latest);
-                if (settings.SettingsPage.IsVisible) return;
-            }
-            var windows = Application.Current.Windows.OfType<Window>();
-            if (windows.Any(w => w is UpdateWindow)) return;
-            var owner = windows.FirstOrDefault(w => w.IsVisible && w.IsEnabled && w.WindowState != WindowState.Minimized && w is MainWindow or LoginWindow);
-            if (owner != null) Offer(owner, latest);
-            else if (Application.Current.MainWindow is MainWindow main) main.AnnounceUpdate(latest);
+            var dialog = new UpdateWindow(latest) { Owner = owner };
+            if (start && latest.Asset != null && latest.Digest != null) dialog.Loaded += dialog.DownloadClick;
+            WindowAppearance.Modal(owner,dialog);
         }
-        catch (Exception) { /* Automatic checks never block login or manual checks. */ }
-    }
-
-    internal static void Offer(Window owner, Release latest)
-    {
-        new UpdateWindow(latest) { Owner = owner }.ShowDialog();
-    }
-
-    internal static void DownloadNow(Window owner, Release latest)
-    {
-        var dialog = new UpdateWindow(latest) { Owner = owner };
-        dialog.Loaded += dialog.DownloadClick;
-        dialog.ShowDialog();
+        finally { showing = false; }
     }
 
     private UpdateWindow(Release latest)
@@ -51,16 +82,17 @@ public partial class UpdateWindow : Window
         WindowAppearance.SetDarkCaption(this);
         release = latest;
         Describe();
+        Closing += (_,e) => e.Cancel = installing && !Restarting;
         Closed += (_, _) => stop.Cancel();
     }
 
     private void Describe()
     {
         Versions.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)}  →  {UpdateCheck.Format(release.Version)}";
-        Message.Text = $"Скачать новую версию?\nWindows x64  ·  {release.Size / 1e6:F1} МБ  ·  Загрузки";
+        Message.Text = $"Обновить приложение и перезапустить?\n{(Deployment.Installed ? "Установленная версия" : "Переносимая версия")}  ·  {release.Size / 1e6:F1} МБ";
         if (release.Asset == null || release.Digest == null)
         {
-            Message.Text = "В релизе нет сборки Windows x64 с контрольной суммой.";
+            Message.Text = "В релизе нет подходящей сборки с контрольной суммой.";
             Download.Content = "Проверить снова";
         }
     }
@@ -68,23 +100,17 @@ public partial class UpdateWindow : Window
     private async void DownloadClick(object sender, RoutedEventArgs e)
     {
         Loaded -= DownloadClick;
-        if (file != null)
-        {
-            try { Process.Start("explorer.exe", $"/select,\"{file}\""); }
-            catch (System.ComponentModel.Win32Exception) { Message.Text = file; }
-            return;
-        }
         Download.Visibility = Visibility.Collapsed;
         Later.Content = "Отмена";
         try
         {
             if (release.Asset == null || release.Digest == null)
             {
-                Message.Text = "Проверяю релиз…";
-                release = await UpdateCheck.Latest();
+                release = await UpdateCheck.Check();
+                if (stop.IsCancellationRequested) return;
                 if (release.Version <= UpdateCheck.Current) { Close(); return; }
+                Download.Content = "Обновить";
                 Describe();
-                Download.Content = release.Asset != null && release.Digest != null ? "Скачать" : "Проверить снова";
                 return;
             }
             Progress.Value = 0;
@@ -92,29 +118,38 @@ public partial class UpdateWindow : Window
             Message.Text = "Загрузка…";
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             timeout.CancelAfter(TimeSpan.FromMinutes(10));
-            file = await UpdateCheck.Download(release, new Progress<int>(value =>
+            var file = await UpdateCheck.Download(release, new Progress<int>(value =>
             {
-                if (Progress.IsVisible) { Progress.Value = value; Message.Text = $"Загрузка  ·  {value}%"; }
+                if (Progress.IsVisible && !installing) { Progress.Value = value; Message.Text = $"Загрузка  ·  {value}%"; }
             }), timeout.Token);
-            Message.Text = $"Файл сохранён в «Загрузки».\n{Path.GetFileName(file)}";
-            Download.Content = "Показать в папке";
+            stop.Token.ThrowIfCancellationRequested();
+            installing = true;
+            Later.IsEnabled = false;
+            Message.Text = "Подготовка к перезапуску…";
+            await Deployment.HandOff(file,release.Version,Owner is MainWindow { WasInTray: true });
+            try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(file)!,"completed"),""); }
+            catch (Exception err) when (err is IOException or UnauthorizedAccessException) { }
+            Restarting = true;
+            Application.Current.Shutdown();
         }
         catch (Exception ex)
         {
             Message.Text = ex switch
             {
-                InvalidDataException => ex.Message,
-                OperationCanceledException => "Истекло время ожидания загрузки.",
-                IOException or UnauthorizedAccessException => "Не удалось записать файл. Проверьте доступ и свободное место.",
-                _ => "Не удалось загрузить данные с GitHub. Проверьте соединение."
+                IOException or InvalidDataException => ex.Message,
+                OperationCanceledException => "Загрузка прервана.",
+                UnauthorizedAccessException => "Нет доступа к папке приложения.",
+                _ => "Не удалось получить обновление. Проверьте соединение."
             };
             Download.Content = "Повторить";
         }
         finally
         {
+            installing = false;
             Progress.Visibility = Visibility.Collapsed;
             Download.Visibility = Visibility.Visible;
-            Later.Content = file == null ? "Позже" : "Закрыть";
+            Later.IsEnabled = true;
+            Later.Content = "Позже";
         }
     }
 }

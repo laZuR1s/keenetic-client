@@ -31,6 +31,7 @@ public partial class MainWindow
     {
         while (trayMenu.Items.Count > 0) trayMenu.Items[0].Dispose();
         var primary = Primary;
+        if (ModalOpen) { trayMenu.Items.Add("Показать keenetic-client", null, (_, _) => RestoreWindow()); return; }
         trayMenu.Items.Add("Показать keenetic-client", null, (_, _) => RestoreWindow());
         trayMenu.Items.Add("Закрыть keenetic-client", null, (_, _) =>
         {
@@ -47,11 +48,13 @@ public partial class MainWindow
         trayMenu.Items.Add(new Forms.ToolStripSeparator());
         if (CheckButton.Tag is Release update)
         {
-            trayMenu.Items.Add($"Скачать обновление {UpdateCheck.Format(update.Version)}…", null, (_, _) =>
+            trayMenu.Items.Add($"Обновить до {UpdateCheck.Format(update.Version)}…", null, (_, _) =>
             {
+                WasInTray = !IsVisible;
                 RestoreWindow();
-                UpdateWindow.Offer(this, update);
-            }).Enabled = IsEnabled && !busy && selected == null;
+                try { UpdateWindow.Offer(this, update); }
+                finally { WasInTray = false; }
+            }).Enabled = IsEnabled && !busy && selected == null && !ModalOpen;
         }
         var label = primary?.Name ?? (needsLogin ? "Требуется вход в Keenetic" : "Устройство не выбрано");
         trayMenu.Items.Add($"Политики доступа · {label.Replace("&", "&&")}").Enabled = false;
@@ -90,7 +93,7 @@ public partial class MainWindow
 
     internal void ExitForUpgrade()
     {
-        if (busy || applyingPolicy || !IsEnabled || selected != null || LoggedOut) return;
+        if (busy || applyingPolicy || !IsEnabled || ModalOpen || LoggedOut) return;
         exitRequested = true;
         Close();
     }
@@ -100,6 +103,7 @@ public partial class MainWindow
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
+        RefreshIfStale();
     }
 
     private void Notify(string message) =>
@@ -107,7 +111,7 @@ public partial class MainWindow
 
     private void CloseToTray(object? sender, CancelEventArgs e)
     {
-        if (LoggedOut || exitRequested) return;
+        if (LoggedOut || exitRequested || UpdateWindow.Restarting || ModalOpen) return;
         e.Cancel = applyingPolicy || closeToTray;
         if (applyingPolicy || !closeToTray) return;
         Hide();
