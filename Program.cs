@@ -4,6 +4,8 @@ using System.Windows;
 
 namespace KeeneticClients;
 
+// Точка входа клиента. У установщика свой Main в Setup/Program.cs.
+// Обычный запуск → SingleInstance → app.Startup → окно входа или список клиентов.
 internal static partial class Program
 {
     private static partial void ShowClients(Application app, Uri router, CookieContainer cookies, bool retrySavedLoginOnUnauthorized);
@@ -14,6 +16,7 @@ internal static partial class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Замена EXE и удаление работают отдельным процессом до проверки единственного экземпляра.
         if (Maintenance.Handle(args)) return;
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("Presentation/Inputs.xaml", UriKind.Relative) });
@@ -26,6 +29,8 @@ internal static partial class Program
                 UpdateWindow.CheckAtStartup();
                 _ = Task.Run(async () => { await Task.Delay(5000); try { Deployment.Cleanup(); } catch (IOException) { } });
             }));
+            // LoginProfile хранит данные для входа, SessionCache — cookies конкретного роутера.
+            // При истёкшей сессии повторным входом занимается RouterApi.
             var profile = LoginProfile.Load();
             startHidden = (automatic || args.Any(a => a.StartsWith("--installed="))) && args.Contains("--tray") && profile != null;
             string? address = args.FirstOrDefault(arg => !arg.StartsWith("--")) ?? profile?.Router.AbsoluteUri;

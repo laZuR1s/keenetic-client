@@ -33,6 +33,8 @@ internal static class StartupSettings
         }
     }
 
+    // Run задаёт команду запуска, StartupApproved отражает отключение через Windows.
+    // Даже включённая запись может указывать на старую копию — путь проверяет Entry.Matches.
     internal static Entry Read()
     {
         using var run = Registry.CurrentUser.OpenSubKey(RunKey);

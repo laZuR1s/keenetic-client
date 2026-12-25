@@ -10,6 +10,8 @@ internal sealed record TunnelProfile(string Interface, string Policy, string Add
 internal sealed record Change(DateTimeOffset When, TunnelProfile? Previous, TunnelProfile Next,
     Dictionary<string,string> Before, string Result);
 
+// История разделена по адресу роутера и защищена для текущего пользователя Windows.
+// В ней хранятся параметры маршрутизации и привязки по MAC. Ключи остаются вне истории.
 internal sealed class TunnelHistory(Uri router)
 {
     readonly byte[] origin = Encoding.UTF8.GetBytes(router.GetLeftPart(UriPartial.Authority));

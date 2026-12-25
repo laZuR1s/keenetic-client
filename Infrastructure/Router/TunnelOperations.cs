@@ -21,6 +21,7 @@ internal sealed partial class RouterApi
         _ => false
     };
 
+    // Этап чтения. Если хотя бы одно обязательное условие не подтверждено, Plan остаётся пустым.
     internal async Task<Readiness> InspectTunnel(TunnelFile? file, Routes routes, Device[] targets,
         TunnelProfile? previous, string name, bool routerDns)
     {
@@ -118,6 +119,8 @@ internal sealed partial class RouterApi
     }
 
     private Task<JsonNode> Command(string line) => Request("/rci/",new { parse = line });
+    // Здесь начинаются команды записи. При обновлении только маршрутов file == null,
+    // поэтому сохраняем интерфейс и ключи, а правила собираем в отдельной политике.
     private async Task Prepare(TunnelProfile plan,TunnelFile? file)
     {
         string id = plan.Interface, group = plan.Policy;
@@ -156,6 +159,7 @@ internal sealed partial class RouterApi
         if (plan.List.Domains) await Command($"{scope} dns-proxy route object-group {group} {id} auto reject");
     }
 
+    // Сверяем таблицу маршрутов и настройки DNS по ответам RCI. Реальный трафик клиента здесь не проверяется.
     private async Task<bool> ConfirmRoute(TunnelProfile plan)
     {
         var connections = await Request("/rci/show/interface");
@@ -196,6 +200,7 @@ internal sealed partial class RouterApi
         await Request("/rci/system/configuration/save",new {});
     }
 
+    // Откат возвращает прежние политики по MAC. Интерфейсы и группы правил остаются на роутере.
     internal async Task RestoreBindings(TunnelHistory history,Change change)
     {
         BeginAction();
@@ -207,6 +212,8 @@ internal sealed partial class RouterApi
 
     internal async Task<string> ApplyTunnel(TunnelHistory history, Change change,TunnelFile? file)
     {
+        // Сначала сохраняем прежние привязки со статусом Pending на случай обрыва связи.
+        // Затем Prepare → ConfirmRoute → Assign → сохранение результата в истории.
         history.Store(change,true);
         bool switching = false;
         try
@@ -217,6 +224,7 @@ internal sealed partial class RouterApi
                 if (n >= 6) throw new InvalidOperationException();
                 await Task.Delay(2000);
             }
+            // С первой попытки назначения часть клиентов уже могла переключиться. При сбое понадобится откат.
             switching = true;
             await Assign(change,false);
             history.Store(change with { Result = TunnelHistory.Applied });

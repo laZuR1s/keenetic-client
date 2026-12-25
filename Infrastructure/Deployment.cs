@@ -4,6 +4,8 @@ using Microsoft.Win32;
 
 namespace KeeneticClients;
 
+// Общий код клиента и Setup. Установленная копия получает новый EXE из ресурсов Setup,
+// переносимая — из скачанного клиента. Оба варианта используют Install.
 internal static class Deployment
 {
     internal const string Client = "keenetic-client.exe";
@@ -76,11 +78,13 @@ internal static class Deployment
             using (var dst = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 src.CopyTo(dst);
             if (Inspect(staged) != Version) throw new InvalidDataException("Проверка версии не пройдена.");
+            // Файл уже подготовлен. При автообновлении здесь ждём выхода старого процесса перед заменой.
             release?.Invoke();
             stopped = true;
             if (existed) File.Replace(staged, target, backup);
             else File.Move(staged, target);
             replaced = true;
+            // Новая копия подтверждает запуск через Acknowledge в Program.cs. До сигнала держим резервный EXE.
             string token = Guid.NewGuid().ToString("N");
             using var started = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\kc-start-" + token);
             using var app = Launch(target, "--installed=" + token, tray ? "--tray" : "--window");

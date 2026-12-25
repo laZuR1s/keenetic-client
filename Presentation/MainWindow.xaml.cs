@@ -6,6 +6,9 @@ using System.Windows.Input;
 
 namespace KeeneticClients;
 
+// Карта главного окна. Разметка лежит в MainWindow.xaml, обработчики разделены по файлам.
+// Здесь — список клиентов, профиль, выбор политики и общие диалоги.
+// MainWindow.Traffic — график, .Tray — меню трея, .Settings — настройки, .Tunnels — мастер импорта.
 public partial class MainWindow : Window
 {
     private readonly Uri router;
@@ -78,6 +81,8 @@ public partial class MainWindow : Window
         return client;
     }
 
+    // Сюда сходятся активация окна, возврат из трея и открытие профиля.
+    // Защита от параллельной загрузки находится в самом Refresh.
     private void RefreshIfStale()
     {
         if (!IsLoaded || !IsVisible || WindowState == WindowState.Minimized || busy || needsLogin ||
@@ -311,6 +316,7 @@ public partial class MainWindow : Window
     internal bool CanUpdate => !busy && !applyingPolicy && !ModalOpen && !LoggedOut;
     internal bool WasInTray { get; private set; }
 
+    // Карточка клиента и мастер открываются поверх страницы. Запоминаем фокус до блокировки элементов.
     private void BlockPage()
     {
         previousFocus = Keyboard.FocusedElement;
@@ -395,6 +401,7 @@ public partial class MainWindow : Window
         return e is InvalidOperationException && e.InnerException != null ? $"{e.Message} {detail}" : detail;
     }
 
+    // Общий путь для карточки, профиля и трея. После попытки записи перечитываем состояние роутера.
     private async Task<string> ChangePolicy(Device device, Policy policy)
     {
         busy = true;

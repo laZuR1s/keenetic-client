@@ -55,6 +55,8 @@ internal sealed partial class RouterApi : IDisposable
         if (!disposed) SessionCache.Save(router, session);
     }
 
+    // Чтение → при 401 общий повторный вход → одна повторная попытка чтения.
+    // Если epoch уже изменился, другой запрос успел восстановить сессию.
     private async Task<T> AuthorizedRead<T>(Func<Task<T>> read, bool independent = false)
     {
         ObjectDisposedException.ThrowIf(disposed,this);
@@ -169,6 +171,8 @@ internal sealed partial class RouterApi : IDisposable
         return await AuthorizedRead(async () => Traffic.Parse(await Request("/rci/", batch), detail), true);
     }
 
+    // Потерянный ответ не означает, что запись не прошла. Сначала сверяем политику по MAC.
+    // Если назначение уже изменилось как нужно, остаётся сохранить конфигурацию.
     public async Task Apply(Device device, Policy policy, List<Policy> policies)
     {
         if (!policies.Any(p => p.Id == policy.Id))

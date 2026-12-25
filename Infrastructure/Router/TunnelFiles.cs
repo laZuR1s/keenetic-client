@@ -74,6 +74,8 @@ internal sealed class TunnelFile
     }
 }
 
+// Локальные правила до обращения к роутеру. IP приводим к CIDR, домены оставляем именами.
+// Версия своего списка вычисляется по нормализованным правилам и не зависит от порядка строк.
 internal sealed record Routes(string Name, string Version, string[] Rules)
 {
     internal static bool V4(string ip) => IPAddress.TryParse(ip,out var addr) && addr.AddressFamily == AddressFamily.InterNetwork &&

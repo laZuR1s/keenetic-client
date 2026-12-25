@@ -24,6 +24,8 @@ public partial class MainWindow
         Closed += (_, _) => { generation++; poll.Stop(); };
     }
 
+    // Пара MAC + период определяет, какой график сейчас нужен.
+    // При смене пары увеличиваем generation, чтобы запоздалый ответ не затёр новый график.
     private void TrackPrimary()
     {
         var device = Primary;

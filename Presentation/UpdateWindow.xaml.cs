@@ -49,6 +49,7 @@ public partial class UpdateWindow : Window
         Present();
     }
 
+    // pending сохраняет предложение, пока окно занято или скрыто. После «Позже» версию помнит seen.
     private static void Present()
     {
         if (!pending || showing || Available == null) return;
@@ -126,6 +127,7 @@ public partial class UpdateWindow : Window
             installing = true;
             Later.IsEnabled = false;
             Message.Text = "Подготовка к перезапуску…";
+            // Закрываем клиент только после сигнала готовности от скачанного процесса обновления.
             await Deployment.HandOff(file,release.Version,Owner is MainWindow { WasInTray: true });
             try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(file)!,"completed"),""); }
             catch (Exception err) when (err is IOException or UnauthorizedAccessException) { }

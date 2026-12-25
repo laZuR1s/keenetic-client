@@ -13,6 +13,8 @@ public partial class MainWindow
     private void ImportRoutes(object sender,RoutedEventArgs e) => OpenWizard(1);
     private void TunnelHistory(object sender,RoutedEventArgs e) => OpenWizard(2);
 
+    // Входы из настроек — 0 для .conf, 1 для списка маршрутов, 2 для истории.
+    // После неопределённого результата мастер сначала показывает историю.
     private void OpenWizard(int mode)
     {
         if (!CanUpdate) return;
@@ -148,6 +150,8 @@ public partial class MainWindow
             }
             finally { IsEnabled=true; working=false; }
         }
+        // Первый проход строит предпросмотр. После подтверждения проверяем роутер ещё раз.
+        // Если сменился интерфейс или провайдер, возвращаем пользователя к предпросмотру.
         async Task Check(Change? accepted)
         {
             var chosen=clients.Where(p=>p.Value.IsChecked==true).Select(p=>p.Key).ToArray();
