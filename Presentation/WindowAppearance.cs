@@ -26,6 +26,7 @@ internal static class WindowAppearance
 
     internal static void SetDarkCaption(Window window)
     {
+        window.WindowStyle = WindowStyle.None;
         WindowChrome.SetWindowChrome(window, new WindowChrome
         {
             CaptionHeight = 48, GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0),

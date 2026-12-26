@@ -22,8 +22,8 @@ internal sealed partial class RouterApi
     };
 
     // Этап чтения. Если хотя бы одно обязательное условие не подтверждено, Plan остаётся пустым.
-    internal async Task<Readiness> InspectTunnel(TunnelFile? file, Routes routes, Device[] targets,
-        TunnelProfile? previous, string name, bool routerDns)
+    internal async Task<Readiness> InspectTunnel(TunnelFile? file, Routes routes,
+        TunnelProfile? previous, string name)
     {
         BeginAction();
         var notes = new List<string>();
@@ -45,7 +45,7 @@ internal sealed partial class RouterApi
         var match = Regex.Match(os,@"^(\d+\.\d+)(?:\.|\s|$)");
         bool identified = Version.TryParse(match.Groups[1].Value,out var version) &&
             !Regex.IsMatch(os,"alpha|beta|draft|preview",RegexOptions.IgnoreCase);
-        var min = routes.Domains ? new Version(5,2) : new Version(5,0);
+        var min = new Version(5,0);
         Check(identified && version >= min,$"KeeneticOS {os} · мастер поддерживает стабильные версии от {min}");
         Check(Regex.IsMatch(Field(info,"components"),@"\bwireguard\b",RegexOptions.IgnoreCase),
             "Компонент WireGuard · при отсутствии проверьте состав системы");
@@ -56,18 +56,13 @@ internal sealed partial class RouterApi
         var interfaces = await Read("show/interface");
         var policy = await Read("show/ip/policy");
         var config = await Read("interface");
-        var configuredPolicies = await Read("ip/policy");
         Check(interfaces != null && config != null,"Состояние и настройки интерфейсов");
-        Check(policy != null && configuredPolicies != null && !policy.ContainsKey(name) && !configuredPolicies.ContainsKey(name),
-            $"Доступ к отдельной политике {name}");
+        Check(policy != null,"Список политик для проверки наследования");
         if (routes.Domains)
         {
             var groups = await Read("object-group/fqdn");
-            Check(groups != null && !groups.ContainsKey(name),"Группы доменов");
-            Check(await Read("show/dns-proxy") != null && routerDns,"DNS через роутер · подтвердите настройки клиентов");
-            Check(configuredPolicies != null && configuredPolicies.Any(x =>
-                (x.Value as JsonObject)?["dns-proxy"] is JsonObject proxy && proxy["route"] != null),
-                "Доменные маршруты в пользовательской политике · требуется подтверждение поддержки через RCI");
+            Check(groups != null && !groups.ContainsKey(name),"Доступность новой группы доменов");
+            Check(await Read("show/dns-proxy") != null,"DNS-прокси роутера");
         }
         if (interfaces == null || config == null || policy == null) return new(notes,null);
         string iface = previous?.Interface ?? "";
@@ -92,42 +87,21 @@ internal sealed partial class RouterApi
         }
         else Check(previous != null && Online(interfaces[iface]) && Field(interfaces[iface],"address") == previous.Address,
             "Подключение из сохранённого профиля активно");
-        string provider = "";
-        if (!routes.Rules.Contains("0.0.0.0/0"))
-        {
-            var choices = interfaces.Where(i => Identifier(i.Key) && Online(i.Value) &&
-                Field(i.Value,"defaultgw").Equals("true",StringComparison.OrdinalIgnoreCase) &&
-                Field(i.Value,"type") is "GigabitEthernet" or "Ethernet" or "PPPoE" or "Vlan" or "FastEthernet").ToList();
-            if (choices.Count == 1) provider = choices[0].Key;
-            Check(provider != "", $"Единственный прямой выход провайдера · {provider}");
-        }
-        try
-        {
-            var state = await ReadState();
-            Check(targets.Length > 0 && targets.All(d => state.Devices.Any(x => x.Mac == d.Mac && x.Registered &&
-                x.PolicyId == d.PolicyId) && state.Policies.Any(p => p.Id == d.PolicyId)), "Привязки устройств доступны для возврата");
-            if (previous != null)
-                Check(previous.Clients.Order().SequenceEqual(targets.Select(t=>t.Mac).Order()) &&
-                    targets.All(t => t.PolicyId == previous.Policy) && Online(interfaces[previous.Interface]) &&
-                    policy.ContainsKey(previous.Policy),"Прежний профиль активен, состав устройств и назначения сохранены");
-        }
-        catch { Check(false,"Не удалось перечитать устройства и политики"); }
         if (!ready) return new(notes,null);
-        var next = new TunnelProfile(iface,name,file?.Address ?? previous!.Address,file?.Endpoint ?? previous!.Endpoint,
-            file?.Allowed ?? previous!.Allowed,routes,targets.Select(x=>x.Mac).ToArray(),provider);
-        return new(notes,new(DateTimeOffset.Now, previous,next,targets.ToDictionary(x=>x.Mac,x=>x.PolicyId),TunnelHistory.Pending));
+        var next = new TunnelProfile(iface,"",file?.Address ?? previous!.Address,file?.Endpoint ?? previous!.Endpoint,
+            file?.Allowed ?? previous!.Allowed,routes,[],"") { Group = name };
+        var plan = new Change(DateTimeOffset.Now,previous,next,new(),TunnelHistory.Pending,true);
+        try { await CheckDefault(plan); }
+        catch (InvalidDataException ex) { return new([..notes,ex.Message],null); }
+        catch { return new([..notes,"Не удалось прочитать действующие правила. Проверьте доступ к конфигурации."],null); }
+        return new(notes,plan);
     }
 
     private Task<JsonNode> Command(string line) => Request("/rci/",new { parse = line });
-    // Здесь начинаются команды записи. При обновлении только маршрутов file == null,
-    // поэтому сохраняем интерфейс и ключи, а правила собираем в отдельной политике.
-    private async Task Prepare(TunnelProfile plan,TunnelFile? file)
+    // Создание подключения отделено от маршрутов. При обновлении списка сюда не заходим.
+    private async Task CreateTunnel(TunnelProfile plan,TunnelFile file)
     {
-        string id = plan.Interface, group = plan.Policy;
-        if (!Regex.IsMatch(id,@"\AWireguard[0-9]{1,3}\z") || !Regex.IsMatch(group,@"\AKC[0-9A-F]{10}\z"))
-            throw new InvalidDataException();
-        if (file != null)
-        {
+            string id = plan.Interface;
             string iface = "interface "+id;
             string peer = $"{iface} wireguard peer {file.Peer}";
             await Command($"{iface} security-level public");
@@ -139,33 +113,17 @@ internal sealed partial class RouterApi
             foreach (string network in file.Allowed) await Command($"{peer} allow-ips {network}");
             if (file.KeepAlive > 0) await Command($"{peer} keepalive-interval {file.KeepAlive}");
             await Command($"{iface} up");
-        }
-        string scope = "ip policy "+group;
-        await Command(scope+" standalone");
-        if (plan.Provider != "") await Command(scope+" permit global "+plan.Provider);
-        foreach (string rule in plan.List.Rules)
-        {
-            if (!rule.Contains('/'))
-            {
-                if (!Routes.Host(rule)) throw new InvalidDataException();
-                await Command($"object-group fqdn {group} include {rule}");
-                continue;
-            }
-            var net = IPNetwork.Parse(rule);
-            uint bits = net.PrefixLength == 0 ? 0 : uint.MaxValue << (32-net.PrefixLength);
-            var mask = new IPAddress((long)System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(bits));
-            await Command($"{scope} route {net.BaseAddress} {mask} {id} auto reject");
-        }
-        if (plan.List.Domains) await Command($"{scope} dns-proxy route object-group {group} {id} auto reject");
     }
 
+    // Только для возврата старых записей, созданных с индивидуальными назначениями.
     // Сверяем таблицу маршрутов и настройки DNS по ответам RCI. Реальный трафик клиента здесь не проверяется.
     private async Task<bool> ConfirmRoute(TunnelProfile plan)
     {
         var connections = await Request("/rci/show/interface");
         if (!Online(connections[plan.Interface]) || Field(connections[plan.Interface],"address") != plan.Address) return false;
         var policy = (await Request("/rci/show/ip/policy"))[plan.Policy] as JsonObject;
-        if (policy?["route4"] is not JsonArray table) return false;
+        var table = policy?["route4"] as JsonArray ?? (policy?["route4"] as JsonObject)?["route"] as JsonArray;
+        if (table==null) return false;
         bool Has(string net,string iface) => table.Any(r => Field(r,"interface") == iface &&
             (Field(r,"destination") == net || Field(r,"network") == net || (net == "0.0.0.0/0" && Field(r,"destination") == "default")));
         if (plan.Provider != "" && !Has("0.0.0.0/0",plan.Provider)) return false;
@@ -180,23 +138,23 @@ internal sealed partial class RouterApi
         return true;
     }
 
-    private async Task Assign(Change change, bool undo)
+    private async Task RestoreLegacy(Change change)
     {
         foreach (var (mac,original) in change.Before)
         {
             var state = await ReadState();
             var device = state.Devices.Single(x=>x.Mac == mac && x.Registered);
-            string target = undo ? original : change.Next.Policy;
+            string target = original;
             if (device.PolicyId == target) continue;
-            if (device.PolicyId != (undo ? change.Next.Policy : original) || !state.Policies.Any(x => x.Id == target))
+            if (device.PolicyId != change.Next.Policy || !state.Policies.Any(x => x.Id == target))
                 throw new InvalidOperationException();
             if (target == "") await Request("/rci/ip/hotspot/host/policy", new { mac,no=true });
             else await Request("/rci/ip/hotspot/host",new {mac,policy=target});
         }
         var after = await ReadState();
-        if (!change.Before.All(p=>after.Devices.Any(x=>x.Mac == p.Key && x.PolicyId == (undo ? p.Value : change.Next.Policy))))
+        if (!change.Before.All(p=>after.Devices.Any(x=>x.Mac == p.Key && x.PolicyId == p.Value)))
             throw new InvalidOperationException();
-        if (!undo && !await ConfirmRoute(change.Next)) throw new InvalidOperationException();
+
         await Request("/rci/system/configuration/save",new {});
     }
 
@@ -204,48 +162,16 @@ internal sealed partial class RouterApi
     internal async Task RestoreBindings(TunnelHistory history,Change change)
     {
         BeginAction();
+        if (change.DefaultScope)
+        {
+            await RestoreDefault(history,change);
+            return;
+        }
         if (change.Previous != null && !await ConfirmRoute(change.Previous)) throw new InvalidOperationException();
         history.Store(change with { Result = TunnelHistory.Pending });
-        await Assign(change,true);
+        await RestoreLegacy(change);
         history.Store(change with { Result = TunnelHistory.Restored });
     }
 
-    internal async Task<string> ApplyTunnel(TunnelHistory history, Change change,TunnelFile? file)
-    {
-        // Сначала сохраняем прежние привязки со статусом Pending на случай обрыва связи.
-        // Затем Prepare → ConfirmRoute → Assign → сохранение результата в истории.
-        history.Store(change,true);
-        bool switching = false;
-        try
-        {
-            await Prepare(change.Next,file);
-            for (int n=0; !await ConfirmRoute(change.Next); n++)
-            {
-                if (n >= 6) throw new InvalidOperationException();
-                await Task.Delay(2000);
-            }
-            // С первой попытки назначения часть клиентов уже могла переключиться. При сбое понадобится откат.
-            switching = true;
-            await Assign(change,false);
-            history.Store(change with { Result = TunnelHistory.Applied });
-            return "Политика сохранена. Прежние объекты оставлены для возврата.";
-        }
-        catch
-        {
-            try
-            {
-                if (!switching)
-                {
-                    var state = await ReadState();
-                    if (!change.Before.All(p => state.Devices.Any(d=>d.Mac==p.Key && d.PolicyId==p.Value)))
-                        throw new InvalidOperationException();
-                    history.Store(change with { Result = "Подготовка прервана" });
-                    return $"Подключение или маршрут не подтверждены. Клиенты не переключались. Проверьте {change.Next.Interface} и {change.Next.Policy} в панели Keenetic.";
-                }
-                await RestoreBindings(history,change);
-                return "Сбой переключения. Привязки восстановлены. Проверьте новые объекты в панели Keenetic.";
-            }
-            catch { return "Результат не подтверждён. В истории доступна повторная сверка и возврат привязок."; }
-        }
-    }
+
 }

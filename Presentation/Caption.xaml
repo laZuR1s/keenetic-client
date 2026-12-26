@@ -2,6 +2,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Height="52">
  <UserControl.Resources>
   <Style TargetType="Button">
+   <Setter Property="FocusVisualStyle" Value="{StaticResource OrangeFocus}"/>
    <Setter Property="Foreground" Value="#F4F4FA"/><Setter Property="Background" Value="Transparent"/>
    <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
    <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="12"/>
@@ -12,7 +13,7 @@
     </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#414149"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="#674E37"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="#975B23"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>

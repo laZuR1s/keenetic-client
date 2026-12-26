@@ -28,10 +28,10 @@ internal static class Glass
 
     private static void Panel(Border panel, bool dense = false)
     {
-        panel.BorderBrush = Gradient("#68FFFFFF","#16FFFFFF","#38E1E5FF");
+        panel.BorderBrush = Gradient("#68FFFFFF","#16FFFFFF","#38E5E5E5");
         panel.Background = dense
-            ? Gradient("#DB41414D","#D625252F","#D431303B")
-            : Gradient("#80494A58","#60232230","#79302F3C");
+            ? Gradient("#E539393B","#DE202022","#DF29292B")
+            : Gradient("#91404042","#8219191B","#8C272729");
     }
 
     private static Border Light(double x, double y, Color color) => new()
@@ -53,14 +53,14 @@ internal static class Glass
             Panel(main.Card,true);
             Panel(main.Surface,true);
             main.Layer.Background = main.Overlay.Background = new SolidColorBrush(Parse("#7706070D"));
-            main.ClientsPage.BorderBrush = Gradient("#61FFDEC6","#25FFFFFF","#4BBDC3F5");
+            main.ClientsPage.BorderBrush = Gradient("#61FFDEC6","#25FFFFFF","#4BC7C7C7");
         }
 
         // Цветовые пятна остаются видимыми и на системах без поддержки Acrylic.
         var tint = new Border { Background = new SolidColorBrush(Parse("#14141C")), IsHitTestVisible = false };
         root.Children.Insert(0,tint);
         root.Children.Insert(1,Light(.07,-.09,Parse("#65C67848")));
-        root.Children.Insert(2,Light(.94,.93,Parse("#6E6363AB")));
+        root.Children.Insert(2,Light(.94,.93,Parse("#48585858")));
         if (!OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)) return;
         window.SourceInitialized += (_,_) =>
         {
@@ -69,10 +69,13 @@ internal static class Glass
             if (DwmSetWindowAttribute(hwnd,ImmersiveDarkMode,ref dark,sizeof(int)) != 0 ||
                 DwmSetWindowAttribute(hwnd,SystemBackdropType,ref acrylic,sizeof(int)) != 0) return;
 
-            // Только после согласия DWM открываем системную подложку на всю площадь окна.
-            WindowChrome.GetWindowChrome(window).GlassFrameThickness = new Thickness(-1);
+            // Стекло расширяем от нижнего края, не захватывая системную полосу заголовка.
+            var chrome = WindowChrome.GetWindowChrome(window);
+            void Extend() => chrome.GlassFrameThickness = new Thickness(0,0,0,Math.Max(0,window.ActualHeight-caption.Height));
+            window.SizeChanged += (_,_) => Extend();
+            Extend();
             window.Background = Brushes.Transparent;
-            tint.Background = new SolidColorBrush(Parse("#7310121C"));
+            tint.Background = new SolidColorBrush(Parse("#94101012"));
         };
     }
 }

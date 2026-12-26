@@ -14,15 +14,15 @@ public partial class MainWindow
         try
         {
             var settings = StartupSettings.Read();
+            if (Deployment.Installed && settings.Enabled && !settings.Matches(Environment.ProcessPath!))
+            {
+                StartupSettings.SetStartup(true, settings.Hidden);
+                settings = StartupSettings.Read();
+            }
             AutoStart.IsChecked = settings.Enabled;
             AutoStart.IsEnabled = !settings.Disabled;
-            bool mismatch = settings.Configured && !settings.Matches(Environment.ProcessPath!);
-            StartMinimized.IsEnabled = settings.Enabled && !mismatch;
+            StartMinimized.IsEnabled = settings.Enabled && settings.Matches(Environment.ProcessPath!);
             StartMinimized.IsChecked = settings.Hidden;
-            StartupPath.Text = (settings.Configured ? settings.Description : "") +
-                (settings.Disabled ? " · Отключено в Windows" : "") +
-                (mismatch ? $"\nНовый путь — {Environment.ProcessPath}" : "");
-            RepairStartup.Visibility = mismatch ? Visibility.Visible : Visibility.Collapsed;
             closeToTray = settings.CloseToTray;
             HideOnClose.IsChecked = closeToTray;
         }
@@ -38,13 +38,7 @@ public partial class MainWindow
         SettingsMessage.Text = "";
         try
         {
-            if (sender == RepairStartup)
-            {
-                var entry = StartupSettings.Read();
-                if (entry.Configured) StartupSettings.SetStartup(true, entry.Hidden);
-                LoadSettings();
-            }
-            else if (sender == HideOnClose)
+            if (sender == HideOnClose)
             {
                 StartupSettings.SetCloseToTray(HideOnClose.IsChecked == true);
                 closeToTray = HideOnClose.IsChecked == true;

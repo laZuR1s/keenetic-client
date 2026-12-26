@@ -116,7 +116,7 @@ internal static class Deployment
         try
         {
             var entry = StartupSettings.Read();
-            if (entry.Configured && (setup || InstalledPath == null || entry.Matches(target)))
+            if (setup && entry.Enabled && !entry.Matches(target))
                 StartupSettings.SetStartup(true, entry.Hidden, target);
         }
         catch (Exception e) { warning = "Приложение обновлено. Проверьте автозапуск в настройках. " + e.Message; }

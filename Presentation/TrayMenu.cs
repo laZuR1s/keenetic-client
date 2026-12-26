@@ -42,7 +42,7 @@ internal sealed class TrayMenu : ContextMenuStrip
         {
             if (e.Item.Selected && e.Item.Enabled)
             {
-                using var fill = new SolidBrush(Color.FromArgb(60, 58, 68));
+                using var fill = new SolidBrush(e.Item.Pressed ? Color.FromArgb(109, 72, 43) : Color.FromArgb(72, 57, 46));
                 e.Graphics.FillRectangle(fill, new Rectangle(Point.Empty, e.Item.Size));
             }
         }

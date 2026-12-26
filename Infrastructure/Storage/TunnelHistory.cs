@@ -6,9 +6,9 @@ using System.Text.Json;
 namespace KeeneticClients;
 
 internal sealed record TunnelProfile(string Interface, string Policy, string Address, string Endpoint,
-    string[] Allowed, Routes List, string[] Clients, string Provider);
+    string[] Allowed, Routes List, string[] Clients, string Provider, string Group = "");
 internal sealed record Change(DateTimeOffset When, TunnelProfile? Previous, TunnelProfile Next,
-    Dictionary<string,string> Before, string Result);
+    Dictionary<string,string> Before, string Result, bool DefaultScope = false);
 
 // История разделена по адресу роутера и защищена для текущего пользователя Windows.
 // В ней хранятся параметры маршрутизации и привязки по MAC. Ключи остаются вне истории.
@@ -18,7 +18,7 @@ internal sealed class TunnelHistory(Uri router)
     string FileName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "KeeneticClients","Tunnels",Convert.ToHexString(SHA256.HashData(origin))+".dat");
     internal List<Change> Entries { get; private set; } = [];
-    internal TunnelProfile? Current => Entries.LastOrDefault(c => c.Result == Applied)?.Next;
+    internal TunnelProfile? Current => Entries.LastOrDefault(c => c.DefaultScope && c.Result == Applied)?.Next;
     internal const string Pending = "Результат не подтверждён", Applied = "Применено", Restored = "Привязки восстановлены";
     internal void Read()
     {

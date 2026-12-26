@@ -29,7 +29,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         WindowAppearance.SetDarkCaption(this);
-        Activated += (_,_) => RefreshIfStale();
+        Activated += (_,_) => { Wizard?.RestoreFocus(); RefreshIfStale(); };
         StateChanged += (_,_) => RefreshIfStale();
         this.router = router;
         try { primaryMac = PrimaryDevice.Read(router); }
@@ -123,7 +123,8 @@ public partial class MainWindow : Window
             stateFresh = true;
             Rows.ItemsSource = devices;
             Empty.Text = devices.Count == 0 ? "Роутер вернул пустой список клиентов." : "";
-            Status.Text = $"В сети: {devices.Count(d => d.Active)}   ·   Всего: {devices.Count}";
+            CountLabel.Text = $"В сети: {devices.Count(d => d.Active)}   ·   Всего: {devices.Count}";
+            Status.Text = "";
             needsLogin = false;
             Rows.IsEnabled = true;
         }
@@ -131,6 +132,7 @@ public partial class MainWindow : Window
         {
             if (lifetime.IsCancellationRequested) return;
             stateFresh = false;
+            CountLabel.Text = "";
             if (ex is OperationCanceledException or HttpRequestException { StatusCode: null }) _ = RetryRead();
             needsLogin = Unauthorized(ex);
             if (needsLogin)
@@ -229,14 +231,23 @@ public partial class MainWindow : Window
             tab.IsChecked = tab == sender;
         }
         AboutPage.Visibility = Visibility.Collapsed;
+
         if (sender == ProfileTab) RefreshIfStale();
         UpdateProfile();
+    }
+
+    private void ToggleFuture(object sender, RoutedEventArgs e)
+    {
+        bool expand = FutureActions.Visibility != Visibility.Visible;
+        FutureActions.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
+        FutureToggle.Content = (expand ? "⌄" : "›") + "  В будущих версиях";
     }
 
     private void OpenAbout(object sender, RoutedEventArgs e)
     {
         SettingsPage.Visibility = Visibility.Collapsed;
         AboutPage.Visibility = Visibility.Visible;
+
         AboutIcon.Source ??= LargestIcon();
         AppVersion.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)}";
     }
@@ -332,7 +343,8 @@ public partial class MainWindow : Window
         BlockPage();
         Surface.Child = view;
         Layer.Visibility = Visibility.Visible;
-        view.Focus();
+        if (view is TunnelWizard wizard) wizard.RestoreFocus();
+        else view.Focus();
     }
 
     private void CloseLayer()

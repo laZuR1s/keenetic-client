@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
 using Microsoft.Win32;
 
 namespace KeeneticClients;
@@ -33,12 +34,18 @@ public partial class MainWindow
         readonly TunnelHistory history;
         readonly StackPanel page = new();
         readonly ScrollViewer scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        readonly Dictionary<Device,CheckBox> clients = [];
-        readonly CheckBox dns = new() { Content="Клиенты используют DNS роутера без стороннего DoH", Foreground=Brushes.White };
+        readonly StackPanel footer = new();
+        Button primary = null!;
+        Button cancel = null!;
+        Control? first, last;
+        string? configPath, listPath;
+        Change? preview;
+        int selectedMode = -1;
+        const string Warning = "Изменения затронут все устройства, использующие политику „По умолчанию“";
         readonly TextBlock feedback = Label("");
         readonly bool rulesOnly;
         readonly string name = "KC"+Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
-        bool working, dirty;
+        bool working, dirty, showingHistory;
         TunnelFile? file;
         Routes? rules;
         TunnelProfile? Previous => history.Current;
@@ -64,125 +71,194 @@ public partial class MainWindow
             owner=window;
             history=store;
             rulesOnly=mode==1;
-            Focusable=true;
-            var layout = new DockPanel();
+            Focusable=false;
+            FocusVisualStyle=null;
+            KeyboardNavigation.SetTabNavigation(this,KeyboardNavigationMode.Cycle);
+            GotKeyboardFocus += (_,e)=> { if (e.NewFocus is Button b) last=b; };
+            var layout = new Grid();
+            layout.RowDefinitions.Add(new RowDefinition());
+            layout.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
             Content=layout;
-            var close=Add("Закрыть",owner.Dismiss,layout);
-            DockPanel.SetDock(close,Dock.Bottom);
+            scroll.Focusable=false;
+            scroll.SetResourceReference(StyleProperty,"DeviceScroll");
             scroll.Content=page;
             layout.Children.Add(scroll);
+            Grid.SetRow(footer,1);
+            layout.Children.Add(footer);
+            var warning=Label(Warning,14);
+            warning.Foreground=Brushes.SandyBrown;
+            footer.Children.Add(warning);
+            var actions=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
+            footer.Children.Add(actions);
+            cancel=Add("Отмена",owner.Dismiss,actions);
+            primary=Add("Продолжить",()=>Run(Continue),actions,true);
             rules=Previous?.List;
-            dns.Click += (_,_)=>dirty=true;
-            foreach (var device in owner.devices.Where(d=>d.Registered))
-            {
-                var box = new CheckBox { Content=Label($"{device.Name} · {device.Ip} · {device.PolicyName}"),
-                    IsChecked=Previous?.Clients.Contains(device.Mac)==true,IsEnabled=Previous==null };
-                box.Click += (_,_)=>dirty=true;
-                clients.Add(device,box);
-            }
+            if (rules!=null) selectedMode=rules.Rules.SequenceEqual(Routes.All.Rules) ? 0 :
+                rules.Name==Routes.BuiltIn.Name && rules.Rules.SequenceEqual(Routes.BuiltIn.Rules) ? 1 : 2;
             if (mode==2 || history.Entries.LastOrDefault()?.Result==KeeneticClients.TunnelHistory.Pending) History();
             else Edit();
+            last=first;
+        }
+
+        internal void RestoreFocus()
+        {
+            Dispatcher.InvokeAsync(()=>{
+                if (!IsVisible || working || !owner.IsActive) return;
+                var target=last is {IsVisible:true,IsEnabled:true} ? last : first ?? cancel;
+                target.Focus();
+            },System.Windows.Threading.DispatcherPriority.Input);
         }
 
         void Reset(string title)
         {
             page.Children.Clear();
+            last=first=null;
             scroll.ScrollToTop();
-            Text(title,23);
+            primary.Visibility=Visibility.Collapsed;
+            cancel.Content="Закрыть";
+            Text(title,22);
         }
+
         void Edit()
         {
+            preview=null;
+            footer.Children[0].Visibility=Visibility.Visible;
             Reset(rulesOnly ? "Обновить маршруты" : "Загрузить конфигурацию");
-            if (rulesOnly && Previous==null) { Text("Сначала создайте подключение через мастер. Сторонние интерфейсы не изменяются."); return; }
+            if (rulesOnly && Previous==null)
+            {
+                Text("Сначала загрузите конфигурацию для политики «По умолчанию». Старые привязки доступны в истории.");
+                return;
+            }
             if (!rulesOnly)
             {
-                Add("Выбрать .conf",()=>Pick(true));
-                Text(file==null ? "WireGuard · один Peer, IPv4 /32" : $"{file.Endpoint}  ·  {file.Address}/32");
+                first=Add("Выбрать конфиг",()=>Pick(true));
+                Text(configPath==null ? "Файл задаёт подключение к туннелю" : Path.GetFileName(configPath)+"  ·  Файл задаёт подключение к туннелю");
             }
-            Text("Маршрутизация",18);
-            if (Previous==null || rulesOnly)
+            Text("Выбрать маршрутизацию",18);
+            Text("Список определяет, какой трафик пойдёт через туннель");
+            var row=new WrapPanel();
+            page.Children.Add(row);
+            string[] modes=["Весь IPv4","Авторский список","Свой список…"];
+            string[] hints=["Через туннель пойдёт весь IPv4-трафик этой политики.",
+                "Через туннель пойдут только адреса и домены из встроенного списка.",
+                "Выберите текстовый файл. Укажите по одному IP-адресу, подсети или домену в строке."];
+            for(int i=0;i<modes.Length;i++)
             {
-                var row=new WrapPanel();
-                page.Children.Add(row);
-                Add("Весь IPv4",()=>Choose(Routes.All),row);
-                Add("Авторский список",()=>Choose(Routes.BuiltIn),row);
-                Add("Свой список…",()=>Pick(false),row);
-                Text("TXT · по одному IPv4, CIDR или домену в строке. Встроенный набор — базовые домены ChatGPT, TikTok и Instagram.");
+                int index=i;
+                var button=Add(modes[i],()=>Choose(index),row,i==selectedMode);
+                button.ToolTip=hints[i];
+                first??=button;
+                if (i==selectedMode) last=button;
             }
-            if (rules!=null) Text($"{rules.Name} · {rules.Version} · правил {rules.Rules.Length}");
-            if (rules?.Domains==true) page.Children.Add(dns);
-            Text("Устройства",18);
-            foreach (var box in clients.Values.Where(x=>Previous==null || x.IsChecked==true)) page.Children.Add(box);
-            if (clients.Count==0) Text("Зарегистрируйте устройство в Keenetic и обновите список.");
+            if (selectedMode>=0) Text(hints[selectedMode]);
+            else Text("Весь IPv4 — весь IPv4-трафик политики. Авторский список — только встроенные адреса и домены. Свой список — по одному IP, подсети или домену в строке.");
+            if (selectedMode==2) Text(listPath!=null ? Path.GetFileName(listPath) : rules?.Name ?? "");
             page.Children.Add(feedback);
-            Add("Проверить",()=>Run(()=>Check(null)),accent:true);
+            cancel.Content="Отмена";
+            primary.Content="Продолжить";
+            primary.Visibility=Visibility.Visible;
+            RestoreFocus();
         }
-        void Choose(Routes value) { rules=value; dirty=true; feedback.Text=""; Edit(); }
+
+        void Choose(int index)
+        {
+            if (index==2) { Pick(false); return; }
+            selectedMode=index;
+            rules=index==0 ? Routes.All : Routes.BuiltIn;
+            listPath=null;
+            dirty=true;
+            feedback.Text="";
+            Edit();
+        }
+
         void Pick(bool config)
         {
             var dialog=new OpenFileDialog { Filter=config ? "WireGuard|*.conf" : "Маршруты|*.txt;*.list;*.cidr|Все файлы|*.*" };
             if (dialog.ShowDialog(owner)!=true) return;
-            try
-            {
-                if (config) { file=TunnelFile.Load(dialog.FileName); dirty=true; feedback.Text=""; Edit(); }
-                else Choose(Routes.Load(dialog.FileName));
-            }
-            catch(Exception ex)
-            {
-                if (config) file=null; else rules=null;
-                feedback.Text=ex is InvalidDataException ? ex.Message : "Не удалось прочитать файл UTF-8.";
-                Edit();
-                scroll.ScrollToEnd();
-            }
+            if (config) { file=null; configPath=dialog.FileName; }
+            else { selectedMode=2; rules=null; listPath=dialog.FileName; }
+            dirty=true;
+            feedback.Text="";
+            Edit();
+            if (config) { last=first; RestoreFocus(); }
         }
+
         async void Run(Func<Task> job)
         {
             if (working) return;
             working=true;
-            IsEnabled=false;
+            page.IsEnabled=footer.IsEnabled=false;
             try { await job(); }
             catch(Exception ex)
             {
-                Reset("Операция остановлена");
-                Text(ex is InvalidDataException ? ex.Message : "Результат не подтверждён. Проверьте доступ к роутеру и локальной истории.");
-                Add("История",History);
-                if (history.Entries.LastOrDefault()?.Result!=KeeneticClients.TunnelHistory.Pending) Add("Назад",Edit);
+                if (showingHistory)
+                    Finish("Возврат не подтверждён. Проверьте доступ к роутеру и предыдущие правила.");
+                else if (history.Entries.LastOrDefault()?.Result==KeeneticClients.TunnelHistory.Pending)
+                    Finish("Результат не подтверждён. Проверьте доступ к роутеру и историю.");
+                else
+                {
+                    feedback.Text=ex is InvalidDataException ? ex.Message : "Проверьте доступ к файлам, роутеру и истории.";
+                    Edit();
+                    last=primary;
+                    scroll.ScrollToEnd();
+                }
             }
-            finally { IsEnabled=true; working=false; }
+            finally { page.IsEnabled=footer.IsEnabled=true; working=false; RestoreFocus(); }
         }
-        // Первый проход строит предпросмотр. После подтверждения проверяем роутер ещё раз.
-        // Если сменился интерфейс или провайдер, возвращаем пользователя к предпросмотру.
-        async Task Check(Change? accepted)
+
+        async Task Continue()
         {
-            var chosen=clients.Where(p=>p.Value.IsChecked==true).Select(p=>p.Key).ToArray();
-            if ((!rulesOnly && file==null) || rules==null || chosen.Length==0)
-            { feedback.Text="Выберите файл, маршруты и хотя бы одно устройство."; scroll.ScrollToEnd(); return; }
-            rules.Validate(file?.Allowed ?? Previous!.Allowed);
+            var accepted=preview;
+            if (accepted==null)
+            {
+                if (!rulesOnly) file=TunnelFile.Load(configPath ?? throw new InvalidDataException("Выберите файл .conf."));
+                if (listPath!=null)
+                {
+                    rules=null;
+                    rules=Routes.Load(listPath);
+                }
+                if (rules==null) throw new InvalidDataException("Выберите маршрутизацию.");
+                rules.Validate(file?.Allowed ?? Previous!.Allowed);
+            }
             Reset("Проверяю Keenetic…");
-            var result=await owner.api.InspectTunnel(file,rules,chosen,Previous,name,dns.IsChecked==true);
-            Reset("Готовность роутера");
-            foreach (string line in result.Results) Text(line);
-            Add("Назад",Edit);
+            var result=await owner.api.InspectTunnel(file,rules!,Previous,name);
             if (result.Plan is not { } plan)
             {
-                Text("Требования не подтверждены. Проверьте версию, компоненты и доступ в панели. Обновление системы может перезагрузить роутер.");
-                Add("Открыть панель управления",()=> {
+                feedback.Text=string.Join("\n",result.Results.Where(s=>!s.StartsWith("✓")));
+                Edit();
+                Text("Проверьте компоненты и версию в панели. После возможной перезагрузки нажмите «Продолжить».");
+                last=Add("Открыть панель Keenetic",()=> {
                     try { Process.Start(new ProcessStartInfo(owner.router.AbsoluteUri){UseShellExecute=true}); }
                     catch { Text("Не удалось открыть браузер."); }
                 });
-                Add("Проверить",()=>Run(()=>Check(null)),accent:true);
+                scroll.ScrollToEnd();
                 return;
             }
-            if (accepted==null || accepted.Next.Interface!=plan.Next.Interface || accepted.Next.Provider!=plan.Next.Provider)
+            if (accepted==null || accepted.Next.Interface!=plan.Next.Interface)
             {
-                Add("Далее",()=>Preview(plan,chosen),accent:true);
+                preview=plan;
+                Reset("Проверьте изменения");
+                Text((configPath==null ? "Текущее подключение" : Path.GetFileName(configPath))+"  ·  "+plan.Next.Interface);
+                Text((selectedMode switch { 0=>"Весь IPv4",1=>"Авторский список",_=>"Свой список" })+
+                    "  ·  "+plan.Next.List.Name+"  ·  "+plan.Next.List.Version);
+                Text("Меняются маршруты политики «По умолчанию». Назначения устройств сохраняются.");
+                Text(string.Join("\n",result.Results.Take(2)));
+                if (plan.Next.List.Domains) Text("Для доменных правил клиенты должны использовать DNS роутера.");
+                if (owner.router.Scheme=="http" && file!=null) Text("При HTTP ключи передаются без шифрования.");
+                first=Add("Назад",Edit);
+
+                string[] before=Previous?.List.Rules ?? [];
+                Text(string.Join("\n",plan.Next.List.Rules.Except(before).Select(x=>"+ "+x)
+                    .Concat(before.Except(plan.Next.List.Rules).Select(x=>"− "+x)).DefaultIfEmpty("Правила без изменений")));
+                cancel.Content="Отмена";
+                primary.Content="Применить";
+                primary.Visibility=Visibility.Visible;
                 return;
             }
-            Reset("Подготовка и проверка маршрутов…");
-            Text("Дождитесь завершения операции.");
-            string status=await owner.api.ApplyTunnel(history,plan,file);
-            Finish(status);
+            Reset("Применяю изменения…");
+            Finish(await owner.api.ApplyTunnel(history,plan,file));
         }
+
         void Finish(string status)
         {
             dirty=false;
@@ -190,42 +266,26 @@ public partial class MainWindow
             owner.updated=-60000;
             Reset("Результат");
             Text(status);
-            Add("История",History);
-        }
-        void Preview(Change plan,Device[] chosen)
-        {
-            Reset("Предпросмотр");
-            var next=plan.Next;
-            Text($"{next.Interface} · {next.Endpoint} · {next.Address}/32\n{(rulesOnly ? "Ключи и сервер сохраняются" : "Создаётся отдельный интерфейс")} · новая политика {next.Policy}");
-            foreach (var d in chosen) Text($"{d.Name} · {d.Mac} · {d.PolicyName} → {next.Policy}");
-            Text("Сегменты и другие клиенты не переназначаются. Старые объекты остаются на роутере. DNS из файла не применяется. IPv6 не включён в правила.");
-            Text(next.Provider=="" ? "Без туннеля нет резервного выхода IPv4." : $"Другие адреса — через {next.Provider}. Для правил запрашивается блокировка при отказе VPN.");
-            if (next.List.Domains) Text("Доменные маршруты зависят от DNS роутера. При стороннем DNS возможен прямой выход.");
-            if (owner.router.Scheme=="http" && file!=null) Text("Внимание! При HTTP ключи передаются роутеру без шифрования. Используйте только доверенную сеть.");
-            Text($"{next.List.Name} · {next.List.Version}",18);
-            string[] before=Previous?.List.Rules ?? [];
-            Text(string.Join("\n",next.List.Rules.Except(before).Select(x=>"+ "+x).Concat(before.Except(next.List.Rules).Select(x=>"− "+x)).DefaultIfEmpty("Правила без изменений")));
-            Add("Назад",Edit);
-            Add("Применить",()=> {
-                if (Confirm($"Подготовить {next.Interface} и переключить устройств: {chosen.Length}? Возможен обрыв связи."))
-                    Run(()=>Check(plan));
-            },accent:true);
+            first=Add("История",History);
         }
         void History()
         {
+            showingHistory=true;
             Reset("История подключений");
+            footer.Children[0].Visibility=Visibility.Collapsed;
             if (history.Entries.Count==0) Text("Сохранённых операций пока нет.");
             foreach (var entry in history.Entries.AsEnumerable().Reverse())
             {
-                Text($"{entry.When.LocalDateTime:g} · {entry.Next.Interface} · {entry.Next.Policy}",18);
+                Text($"{entry.When.LocalDateTime:g} · {entry.Next.Interface} · {(entry.DefaultScope ? "По умолчанию" : entry.Next.Policy)}",18);
                 Text($"{entry.Next.List.Name} · {entry.Next.List.Version} · {entry.Result}");
                 if (entry!=history.Entries.Last() || entry.Result is not (KeeneticClients.TunnelHistory.Applied or KeeneticClients.TunnelHistory.Pending)) continue;
-                Text(string.Join("\n",entry.Before.Select(p=>$"{p.Key} → {(p.Value=="" ? "По умолчанию" : p.Value)}")));
-                Add("Сверить и вернуть привязки",()=> {
-                    if (!Confirm("Перечитать состояние и восстановить указанные политики? Новые объекты останутся на роутере.")) return;
+                if (!entry.DefaultScope)
+                    Text(string.Join("\n",entry.Before.Select(p=>$"{p.Key} → {(p.Value=="" ? "По умолчанию" : p.Value)}")));
+                first=Add(entry.DefaultScope ? "Вернуть прежние маршруты" : "Вернуть прежние привязки",()=> {
+                    if (!Confirm(entry.DefaultScope ? Warning+". Вернуть прежние маршруты?" : "Восстановить указанные привязки устройств?")) return;
                     Run(async ()=> {
                         await owner.api.RestoreBindings(history,entry);
-                        Finish("Привязки восстановлены.");
+                        Finish(entry.DefaultScope ? "Маршруты восстановлены." : "Привязки восстановлены.");
                     });
                 });
             }
