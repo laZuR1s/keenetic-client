@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Icon="/keenetic-client;component/Assets/keenetic-client.ico" Title="keenetic-client" Width="830" Height="650" MinWidth="580" MinHeight="440"
-        Background="#121216" Foreground="#F2F1F4" FontFamily="Segoe UI" FontSize="15"
+        Background="#0C0C0E" Foreground="#F2F1F4" FontFamily="Segoe UI" FontSize="15"
         WindowStartupLocation="CenterScreen">
     <ScrollViewer Style="{StaticResource DeviceScroll}" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="28,20" MaxWidth="360" VerticalAlignment="Center">

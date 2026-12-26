@@ -12,13 +12,13 @@
      <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
     </Border>
     <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#414149"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#333336"/></Trigger>
      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="#975B23"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  </UserControl.Resources>
- <Border x:Name="Bar" Background="#1A1A20" BorderBrush="#35353E" BorderThickness="0,0,0,1" Padding="16,2,6,0">
+ <Border x:Name="Bar" Background="#121214" BorderBrush="#35353E" BorderThickness="0,0,0,1" Padding="16,2,6,0">
   <DockPanel>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
     <ContentPresenter x:Name="Actions" WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Center" Margin="0,0,10,0"/>

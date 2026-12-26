@@ -30,8 +30,8 @@ internal static class Glass
     {
         panel.BorderBrush = Gradient("#68FFFFFF","#16FFFFFF","#38E5E5E5");
         panel.Background = dense
-            ? Gradient("#E539393B","#DE202022","#DF29292B")
-            : Gradient("#91404042","#8219191B","#8C272729");
+            ? Gradient("#E529292B","#DE151517","#DF1B1B1D")
+            : Gradient("#912C2C2E","#820F0F11","#8C19191B");
     }
 
     private static Border Light(double x, double y, Color color) => new()
@@ -57,10 +57,10 @@ internal static class Glass
         }
 
         // Цветовые пятна остаются видимыми и на системах без поддержки Acrylic.
-        var tint = new Border { Background = new SolidColorBrush(Parse("#14141C")), IsHitTestVisible = false };
+        var tint = new Border { Background = new SolidColorBrush(Parse("#0D0D0F")), IsHitTestVisible = false };
         root.Children.Insert(0,tint);
         root.Children.Insert(1,Light(.07,-.09,Parse("#65C67848")));
-        root.Children.Insert(2,Light(.94,.93,Parse("#48585858")));
+        root.Children.Insert(2,Light(.94,.93,Parse("#483B3B3B")));
         if (!OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)) return;
         window.SourceInitialized += (_,_) =>
         {
@@ -75,7 +75,7 @@ internal static class Glass
             window.SizeChanged += (_,_) => Extend();
             Extend();
             window.Background = Brushes.Transparent;
-            tint.Background = new SolidColorBrush(Parse("#94101012"));
+            tint.Background = new SolidColorBrush(Parse("#9408080A"));
         };
     }
 }

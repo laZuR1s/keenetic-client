@@ -5,7 +5,7 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="Input" TargetType="Control">
-        <Setter Property="Background" Value="#303038"/>
+        <Setter Property="Background" Value="#212124"/>
         <Setter Property="Foreground" Value="#F2F1F4"/>
         <Setter Property="BorderBrush" Value="#60606C"/>
         <Setter Property="BorderThickness" Value="1"/>
@@ -32,7 +32,7 @@
     <Style TargetType="ComboBoxItem">
         <Setter Property="Padding" Value="10,6"/>
         <Setter Property="Foreground" Value="#F2F1F4"/>
-        <Setter Property="Background" Value="#303038"/>
+        <Setter Property="Background" Value="#212124"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
             <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
         </ControlTemplate></Setter.Value></Setter>
@@ -59,7 +59,7 @@
                     IsReadOnly="{TemplateBinding IsReadOnly}" Foreground="{TemplateBinding Foreground}"/>
                 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False">
                     <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                            Background="#303038" BorderBrush="#60606C" BorderThickness="1" CornerRadius="4">
+                            Background="#212124" BorderBrush="#60606C" BorderThickness="1" CornerRadius="4">
                         <ScrollViewer Style="{StaticResource DeviceScroll}" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
                     </Border>
                 </Popup>

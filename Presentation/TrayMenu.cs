@@ -6,7 +6,7 @@ namespace KeeneticClients;
 
 internal sealed class TrayMenu : ContextMenuStrip
 {
-    private static readonly Color Panel = Color.FromArgb(35, 35, 43);
+    private static readonly Color Panel = Color.FromArgb(24, 24, 26);
     private static readonly Color Accent = Color.FromArgb(255, 179, 101);
 
     internal TrayMenu()

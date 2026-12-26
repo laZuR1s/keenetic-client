@@ -32,11 +32,11 @@ internal static class Program
             using var form = new Form { Text = "Установка keenetic-client", Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
                 ClientSize = new Size(540,255), StartPosition = FormStartPosition.CenterScreen, MaximizeBox = false,
                 FormBorderStyle = FormBorderStyle.FixedDialog, AutoScaleMode = AutoScaleMode.Dpi,
-                BackColor = Color.FromArgb(23,23,29), ForeColor = Color.White, Font = new Font("Segoe UI",10) };
+                BackColor = Color.FromArgb(16,16,18), ForeColor = Color.White, Font = new Font("Segoe UI",10) };
             var title = new Label { Text = $"keenetic-client   {Deployment.Version.ToString(3)}", Font = new Font("Segoe UI",18,FontStyle.Bold), AutoSize = true, Left = 22, Top = 18 };
             var subtitle = new Label { Text = registered == null ? "Папка установки для текущего пользователя" : "Используется выбранная ранее папка", Left = 25, Top = 74, AutoSize = true };
             var folder = new TextBox { Text = dir, ReadOnly = registered != null, Left = 26, Top = 105, Width = registered == null ? 370 : 485,
-                ForeColor = Color.White, BackColor = Color.FromArgb(47,47,56) };
+                ForeColor = Color.White, BackColor = Color.FromArgb(33,33,36) };
             var browse = new Button { Text = "Обзор…", Left = 405, Top = 101, Width = 106, Height = 34, Visible = registered == null, FlatStyle = FlatStyle.Flat };
             browse.Click += (_,_) =>
             {

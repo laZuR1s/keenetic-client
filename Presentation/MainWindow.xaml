@@ -1,4 +1,4 @@
-<Window x:Class="KeeneticClients.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Icon="/keenetic-client;component/Assets/keenetic-client.ico" Title="keenetic-client" Width="830" Height="650" MinWidth="580" MinHeight="440" WindowStartupLocation="CenterScreen" Background="#121216" Foreground="#F2F1F4" FontFamily="Segoe UI" FontSize="15">
+<Window x:Class="KeeneticClients.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Icon="/keenetic-client;component/Assets/keenetic-client.ico" Title="keenetic-client" Width="830" Height="650" MinWidth="580" MinHeight="440" WindowStartupLocation="CenterScreen" Background="#0C0C0E" Foreground="#F2F1F4" FontFamily="Segoe UI" FontSize="15">
   <Window.Resources>
     <ResourceDictionary>
     <Style TargetType="ListBoxItem">
@@ -12,7 +12,7 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Row" Property="Background" Value="#2E2D33" />
+                <Setter TargetName="Row" Property="Background" Value="#222225" />
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Row" Property="Background" Value="#353038" />
@@ -25,7 +25,7 @@
     </ResourceDictionary>
   </Window.Resources>
   <Grid>
-  <DockPanel x:Name="Body"><Border x:Name="NavigationBar" DockPanel.Dock="Bottom" Background="#202026" BorderBrush="#3A3943" BorderThickness="1" CornerRadius="26" Padding="2" Margin="20,0,20,14">
+  <DockPanel x:Name="Body"><Border x:Name="NavigationBar" DockPanel.Dock="Bottom" Background="#161618" BorderBrush="#3A3943" BorderThickness="1" CornerRadius="26" Padding="2" Margin="20,0,20,14">
     <UniformGrid x:Name="Navigation" PreviewKeyDown="NavigationKeyDown" Columns="3" Height="54">
       <RadioButton x:Name="ClientsTab" Style="{StaticResource NavigationTab}" Tag="&#xE772;" Click="Navigate" Content="Клиенты"/>
       <RadioButton x:Name="ProfileTab" Style="{StaticResource NavigationTab}" Tag="&#xE77B;" Click="Navigate" Content="Мой профиль"/>
@@ -43,7 +43,7 @@
       </StackPanel>
       <TextBlock x:Name="RouterName" Foreground="#AAA9B4"/>
     </Grid>
-    <Border x:Name="ClientsPage" Grid.Row="1" Background="#202026" CornerRadius="16" BorderBrush="#393941" BorderThickness="1" Padding="8">
+    <Border x:Name="ClientsPage" Grid.Row="1" Background="#161618" CornerRadius="16" BorderBrush="#393941" BorderThickness="1" Padding="8">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="44" />
@@ -61,7 +61,7 @@
         <ListBox x:Name="Rows" Grid.Row="1" BorderThickness="0" Background="Transparent" Foreground="#F2F1F4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="PickDevice">
           <ListBox.Template>
             <ControlTemplate TargetType="ListBox">
-              <ScrollViewer Style="{StaticResource DeviceScroll}" Background="#202026" Focusable="False">
+              <ScrollViewer Style="{StaticResource DeviceScroll}" Background="#161618" Focusable="False">
                 <ItemsPresenter />
               </ScrollViewer>
             </ControlTemplate>
@@ -126,7 +126,7 @@
           </StackPanel>
         </DockPanel>
         <WrapPanel x:Name="ProfilePolicies" Margin="0,10,0,10"/>
-        <Border x:Name="TrafficCard" Background="#202026" Padding="16,12" CornerRadius="12" Visibility="Collapsed">
+        <Border x:Name="TrafficCard" Background="#161618" Padding="16,12" CornerRadius="12" Visibility="Collapsed">
           <StackPanel>
             <DockPanel>
               <ComboBox DockPanel.Dock="Right" Width="128" Height="34" x:Name="Period" SelectedIndex="0">
@@ -160,7 +160,7 @@
     </ScrollViewer>
     <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" Style="{StaticResource DeviceScroll}">
       <StackPanel Margin="0,0,8,2">
-        <Border x:Name="SettingsPanel" Background="#202026" Padding="16,6" CornerRadius="16" BorderThickness="1">
+        <Border x:Name="SettingsPanel" Background="#161618" Padding="16,6" CornerRadius="16" BorderThickness="1">
           <StackPanel>
             <CheckBox x:Name="AutoStart" Style="{StaticResource SettingSwitch}" Content="Запускать при входе в Windows" Click="SettingsChanged"/>
             <CheckBox x:Name="StartMinimized" Style="{StaticResource SettingSwitch}" Content="Запускать свёрнутым" Click="SettingsChanged"/>
@@ -179,11 +179,11 @@
               <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Content" Value="Обновить"/>
                 <Setter Property="Background" Value="#FFB365"/>
-                <Setter Property="Foreground" Value="#17171B"/>
+                <Setter Property="Foreground" Value="#101012"/>
                 <Style.Triggers>
                   <Trigger Property="Tag" Value="{x:Null}">
                     <Setter Property="Content" Value="Проверить обновления"/>
-                    <Setter Property="Background" Value="#29292F"/>
+                    <Setter Property="Background" Value="#202023"/>
                     <Setter Property="Foreground" Value="#F2F1F4"/>
                   </Trigger>
                 </Style.Triggers>
@@ -209,7 +209,7 @@
                 <Setter Property="Margin" Value="4,3"/>
               <Setter Property="Foreground" Value="#C4C3CD"/>
               <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-                <Border CornerRadius="8" Background="#222229" Padding="{TemplateBinding Padding}">
+                <Border CornerRadius="8" Background="#18181A" Padding="{TemplateBinding Padding}">
                   <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
               </ControlTemplate></Setter.Value></Setter>
@@ -255,7 +255,7 @@
   </Grid>
   </DockPanel>
     <Border x:Name="Overlay" Background="#BB09090E" Visibility="Collapsed" MouseLeftButtonDown="OnBackdrop">
-      <Border x:Name="Card" MaxWidth="440" Background="#24242B" BorderBrush="#44434D" BorderThickness="1" CornerRadius="18" Padding="27" VerticalAlignment="Center" Margin="14">
+      <Border x:Name="Card" MaxWidth="440" Background="#19191C" BorderBrush="#44434D" BorderThickness="1" CornerRadius="18" Padding="27" VerticalAlignment="Center" Margin="14">
         <ScrollViewer Style="{StaticResource DeviceScroll}"><StackPanel>
           <TextBlock x:Name="DeviceName" FontSize="27" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock x:Name="DeviceInfo" Foreground="#B3B1BC" Margin="0,5,0,22" />
@@ -274,7 +274,7 @@
       </Border>
     </Border>
     <Border x:Name="Layer" Background="#BB09090E" Visibility="Collapsed" MouseLeftButtonDown="OnBackdrop">
-      <Border x:Name="Surface" MaxWidth="640" MaxHeight="610" Margin="20" Padding="20" CornerRadius="16" Background="#25252C" BorderBrush="#464650" BorderThickness="1"/>
+      <Border x:Name="Surface" MaxWidth="640" MaxHeight="610" Margin="20" Padding="20" CornerRadius="16" Background="#1A1A1D" BorderBrush="#464650" BorderThickness="1"/>
     </Border>
   </Grid>
 </Window>
