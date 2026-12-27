@@ -52,7 +52,7 @@ internal static class WindowAppearance
         window.StateChanged += (_,_) => frame.Padding = new Thickness(window.WindowState == WindowState.Maximized ? 7 : 0);
         var root = new Grid { Children = { frame } };
         window.Content = root;
-        Glass.Apply(root,frame);
+        Glass.Apply(root);
         window.Closing += (_,_) =>
         {
             if (window.Owner != null || window is not (LoginWindow or MainWindow) || !window.IsVisible) return;
@@ -68,9 +68,10 @@ internal static class WindowAppearance
         var veil = new Border();
         veil.SetResourceReference(Border.BackgroundProperty,"Glass.Shade");
         var frame = (Border)grid.Children[^1];
-        if (Glass.Enabled) frame.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 10 };
+        var previousEffect = frame.Effect;
+        frame.Effect = Glass.ModalBlur();
         grid.Children.Add(veil);
         try { return dialog.ShowDialog(); }
-        finally { grid.Children.Remove(veil); frame.SetResourceReference(UIElement.EffectProperty,"Glass.Contrast"); }
+        finally { grid.Children.Remove(veil); frame.Effect=previousEffect; }
     }
 }

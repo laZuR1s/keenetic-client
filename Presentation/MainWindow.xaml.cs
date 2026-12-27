@@ -327,7 +327,7 @@ public partial class MainWindow : Window
     {
         previousFocus = Keyboard.FocusedElement;
         // Размываем только страницу под диалогом, чтобы текст и иконки оставались резкими.
-        if (Glass.Enabled) Body.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 12 };
+        Body.Effect = Glass.ModalBlur();
         Body.IsEnabled = HeaderActions.IsEnabled = false;
     }
 
