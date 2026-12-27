@@ -8,7 +8,7 @@ namespace KeeneticClients;
 public partial class MainWindow
 {
     private Forms.NotifyIcon tray = null!;
-    private Forms.ContextMenuStrip trayMenu = null!;
+    private TrayMenu? activeTrayMenu;
     private Icon trayImage = null!;
     private bool exitRequested;
     private static bool hintShown;
@@ -19,68 +19,74 @@ public partial class MainWindow
         using var stream = resource.Stream;
         using var image = new Icon(stream, 32, 32);
         trayImage = (Icon)image.Clone();
-        trayMenu = new TrayMenu();
-        trayMenu.Opening += (_, _) => PopulateTray();
-        PopulateTray();
-        tray = new Forms.NotifyIcon { Icon = trayImage, Text = "keenetic-client", ContextMenuStrip = trayMenu, Visible = true };
+        tray = new Forms.NotifyIcon { Icon = trayImage, Text = "keenetic-client", Visible = true };
+        tray.MouseUp += (_, e) =>
+        {
+            if (e.Button != Forms.MouseButtons.Right || activeTrayMenu?.IsOpen == true) return;
+            // Закрытое меню вне дерева окна может сохранить старые кисти Glass.
+            var trayMenu = new TrayMenu();
+            activeTrayMenu = trayMenu;
+            trayMenu.Closed += (_, _) =>
+            {
+                if (activeTrayMenu == trayMenu) activeTrayMenu = null;
+            };
+            PopulateTray(trayMenu);
+            trayMenu.IsOpen = true;
+        };
         tray.DoubleClick += (_, _) => RestoreWindow();
         Closing += CloseToTray;
     }
 
-    private void PopulateTray()
+    private void PopulateTray(TrayMenu trayMenu)
     {
-        while (trayMenu.Items.Count > 0) trayMenu.Items[0].Dispose();
         var primary = Primary;
-        if (ModalOpen) { trayMenu.Items.Add(Ui.T("Показать keenetic-client", "Show keenetic-client"), null, (_, _) => RestoreWindow()); return; }
-        trayMenu.Items.Add(Ui.T("Показать keenetic-client", "Show keenetic-client"), null, (_, _) => RestoreWindow());
-        trayMenu.Items.Add(Ui.T("Закрыть keenetic-client", "Exit keenetic-client"), null, (_, _) =>
+        trayMenu.Add(Ui.T("Показать keenetic-client", "Show keenetic-client"), (_, _) => RestoreWindow());
+        if (ModalOpen) return;
+        trayMenu.Add(Ui.T("Закрыть keenetic-client", "Exit keenetic-client"), (_, _) =>
         {
             if (applyingPolicy || !IsEnabled) return;
             exitRequested = true;
             Close();
-        }).Enabled = !applyingPolicy && IsEnabled;
-        trayMenu.Items.Add(Ui.T("Сменить основной клиент…", "Change primary device…"), null, (_, _) =>
+        }).IsEnabled = !applyingPolicy && IsEnabled;
+        trayMenu.Add(Ui.T("Сменить основной клиент…", "Change primary device…"), (_, _) =>
         {
             RestoreWindow();
             Navigate(ProfileTab, new RoutedEventArgs());
             ChoosePrimary();
-        }).Enabled = !busy && IsEnabled && selected == null && devices.Count > 0;
-        trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        }).IsEnabled = !busy && IsEnabled && selected == null && devices.Count > 0;
+        trayMenu.Items.Add(new System.Windows.Controls.Separator());
         if (CheckButton.Tag is Release update)
         {
-            trayMenu.Items.Add((Ui.English ? $"Update to {UpdateCheck.Format(update.Version)}…" : $"Обновить до {UpdateCheck.Format(update.Version)}…"), null, (_, _) =>
+            trayMenu.Add((Ui.English ? $"Update to {UpdateCheck.Format(update.Version)}…" : $"Обновить до {UpdateCheck.Format(update.Version)}…"), (_, _) =>
             {
                 WasInTray = !IsVisible;
                 RestoreWindow();
                 try { UpdateWindow.Offer(this, update); }
                 finally { WasInTray = false; }
-            }).Enabled = IsEnabled && !busy && selected == null && !ModalOpen;
+            }).IsEnabled = IsEnabled && !busy && selected == null && !ModalOpen;
         }
         var label = primary?.Name ?? (needsLogin ? Ui.T("Требуется вход в Keenetic", "Sign in to Keenetic") : Ui.T("Устройство не выбрано", "No device selected"));
-        trayMenu.Items.Add(Ui.T("Политики доступа · ", "Access policies · ") + label.Replace("&", "&&")).Enabled = false;
+        trayMenu.Add(Ui.T("Политики доступа · ", "Access policies · ") + label).IsEnabled = false;
         if (needsLogin)
         {
-            trayMenu.Items.Add(Ui.T("Войти в Keenetic…", "Sign in to Keenetic…"), null, (_, _) =>
+            trayMenu.Add(Ui.T("Войти в Keenetic…", "Sign in to Keenetic…"), (_, _) =>
             {
                 RestoreWindow();
                 ActionClick(this, new RoutedEventArgs());
-            }).Enabled = !busy && IsEnabled;
+            }).IsEnabled = !busy && IsEnabled;
         }
         if (primary != null)
         {
             foreach (var policy in policies)
             {
-                var item = new Forms.ToolStripMenuItem(policy.Name.Replace("&", "&&")) {
-                    Checked = policy.Id == primary.PolicyId,
-                    Enabled = !busy && IsEnabled && primary.Registered && policy.Id != primary.PolicyId && selected == null
-                };
-                item.Click += async (_, _) =>
+                var item = trayMenu.Add(policy.Name, async (_, _) =>
                 {
-                    if (busy || !IsEnabled || Primary?.Mac != primary.Mac) return;
+                    if (busy || !IsEnabled || ModalOpen || Primary?.Mac != primary.Mac) return;
                     var message = await ChangePolicy(primary, policy);
                     Notify(message);
-                };
-                trayMenu.Items.Add(item);
+                });
+                item.IsChecked = policy.Id == primary.PolicyId;
+                item.IsEnabled = !busy && IsEnabled && primary.Registered && !item.IsChecked && selected == null;
             }
         }
     }
@@ -126,7 +132,7 @@ public partial class MainWindow
     {
         tray.Visible = false;
         tray.Dispose();
-        trayMenu.Dispose();
+        if (activeTrayMenu != null) activeTrayMenu.IsOpen = false;
         trayImage.Dispose();
     }
 }
