@@ -27,6 +27,9 @@ internal static class WindowAppearance
     internal static void SetDarkCaption(Window window)
     {
         window.WindowStyle = WindowStyle.None;
+        // Попиксельную прозрачность включаем до создания HWND. Содержимое остаётся непрозрачным.
+        window.AllowsTransparency = true;
+        window.Background = Brushes.Transparent;
         WindowChrome.SetWindowChrome(window, new WindowChrome
         {
             CaptionHeight = 48, GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0),
@@ -49,7 +52,7 @@ internal static class WindowAppearance
         window.StateChanged += (_,_) => frame.Padding = new Thickness(window.WindowState == WindowState.Maximized ? 7 : 0);
         var root = new Grid { Children = { frame } };
         window.Content = root;
-        Glass.Apply(window,root,caption);
+        Glass.Apply(root,frame);
         window.Closing += (_,_) =>
         {
             if (window.Owner != null || window is not (LoginWindow or MainWindow) || !window.IsVisible) return;
@@ -68,6 +71,6 @@ internal static class WindowAppearance
         if (Glass.Enabled) frame.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 10 };
         grid.Children.Add(veil);
         try { return dialog.ShowDialog(); }
-        finally { grid.Children.Remove(veil); frame.Effect=null; }
+        finally { grid.Children.Remove(veil); frame.SetResourceReference(UIElement.EffectProperty,"Glass.Contrast"); }
     }
 }
