@@ -36,7 +36,7 @@ internal static class UpdateCheck
         var tag = root.GetProperty("tag_name").GetString();
         if (root.GetProperty("draft").GetBoolean() || root.GetProperty("prerelease").GetBoolean() ||
             !Version.TryParse(tag?.TrimStart('v', 'V'), out var v))
-            throw new JsonException("Неизвестный формат версии.");
+            throw new JsonException(Ui.T("Неизвестный формат версии.", "Unknown version format."));
         var version = new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
         var expected = new Uri($"https://github.com/{Repository}/releases/download/{tag}/{AssetName}");
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
@@ -78,17 +78,17 @@ internal static class UpdateCheck
                     var count = await input.ReadAsync(buffer, token).ConfigureAwait(false);
                     if (count == 0) break;
                     total += count;
-                    if (total > release.Size) throw new InvalidDataException("Размер файла превышает указанный в релизе.");
+                    if (total > release.Size) throw new InvalidDataException(Ui.T("Размер файла превышает указанный в релизе.", "The file is larger than the release asset."));
                     sha.AppendData(buffer, 0, count);
                     await output.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
                     int percent = (int)(100 * total / release.Size);
                     if (percent != last) progress.Report(last = percent);
                 }
-                if (total != release.Size) throw new InvalidDataException("Загрузка прервалась.");
+                if (total != release.Size) throw new InvalidDataException(Ui.T("Загрузка прервалась.", "Download interrupted."));
             }
             var digest = "sha256:" + Convert.ToHexString(sha.GetHashAndReset());
             if (!digest.Equals(release.Digest, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Не удалось подтвердить SHA-256 файла.");
+                throw new InvalidDataException(Ui.T("Не удалось подтвердить SHA-256 файла.", "SHA-256 verification failed."));
             token.ThrowIfCancellationRequested();
             for (int n = 0; ; n++)
             {

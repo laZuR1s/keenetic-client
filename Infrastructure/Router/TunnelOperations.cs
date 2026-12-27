@@ -39,30 +39,30 @@ internal sealed partial class RouterApi
             catch { return null; }
         }
         var info = await Read("show/version");
-        if (info == null) return new(["Нет ответа на запрос версии. Проверьте сеть и вход в Keenetic."],null);
+        if (info == null) return new([Ui.T("Нет ответа на запрос версии. Проверьте сеть и вход в Keenetic.", "No version response. Check your network and Keenetic sign-in.")],null);
         string os = Field(info,"release"), model = Field(info,"model");
-        Check(model.Length > 0, model.Length > 0 ? model : "Не удалось определить модель");
+        Check(model.Length > 0, model.Length > 0 ? model : Ui.T("Не удалось определить модель", "Could not identify router model"));
         var match = Regex.Match(os,@"^(\d+\.\d+)(?:\.|\s|$)");
         bool identified = Version.TryParse(match.Groups[1].Value,out var version) &&
             !Regex.IsMatch(os,"alpha|beta|draft|preview",RegexOptions.IgnoreCase);
         var min = new Version(5,0);
-        Check(identified && version >= min,$"KeeneticOS {os} · мастер поддерживает стабильные версии от {min}");
+        Check(identified && version >= min,(Ui.English ? $"KeeneticOS {os} · requires stable version {min} or later" : $"KeeneticOS {os} · мастер поддерживает стабильные версии от {min}"));
         Check(Regex.IsMatch(Field(info,"components"),@"\bwireguard\b",RegexOptions.IgnoreCase),
-            "Компонент WireGuard · при отсутствии проверьте состав системы");
+            Ui.T("Компонент WireGuard · при отсутствии проверьте состав системы", "WireGuard component · check installed components if missing"));
         var users = await Read("user");
         var login = SavedLogin()?.Login;
         string tags = login == null ? "" : Field(users?[login],"tag");
-        Check(Regex.IsMatch(tags,@"\bcli\b") && Regex.IsMatch(tags,@"\bhttp\b"),"Права текущего пользователя · CLI и HTTP");
+        Check(Regex.IsMatch(tags,@"\bcli\b") && Regex.IsMatch(tags,@"\bhttp\b"),Ui.T("Права текущего пользователя · CLI и HTTP", "Current account permissions · CLI and HTTP"));
         var interfaces = await Read("show/interface");
         var policy = await Read("show/ip/policy");
         var config = await Read("interface");
-        Check(interfaces != null && config != null,"Состояние и настройки интерфейсов");
-        Check(policy != null,"Список политик для проверки наследования");
+        Check(interfaces != null && config != null,Ui.T("Состояние и настройки интерфейсов", "Interface status and settings"));
+        Check(policy != null,Ui.T("Список политик для проверки наследования", "Policy list for checking inheritance"));
         if (routes.Domains)
         {
             var groups = await Read("object-group/fqdn");
-            Check(groups != null && !groups.ContainsKey(name),"Доступность новой группы доменов");
-            Check(await Read("show/dns-proxy") != null,"DNS-прокси роутера");
+            Check(groups != null && !groups.ContainsKey(name),Ui.T("Доступность новой группы доменов", "New domain group availability"));
+            Check(await Read("show/dns-proxy") != null,Ui.T("DNS-прокси роутера", "Router DNS proxy"));
         }
         if (interfaces == null || config == null || policy == null) return new(notes,null);
         string iface = previous?.Interface ?? "";
@@ -70,9 +70,9 @@ internal sealed partial class RouterApi
         {
             iface = Enumerable.Range(0,256).Select(n => "Wireguard"+n)
                 .FirstOrDefault(id => !interfaces.ContainsKey(id) && !config.ContainsKey(id)) ?? "";
-            Check(iface != "", "Свободный интерфейс WireGuard");
+            Check(iface != "", Ui.T("Свободный интерфейс WireGuard", "Free WireGuard interface"));
             Check(!interfaces.Any(x => Field(x.Value,"address") == file.Address) &&
-                  !ContainsValue(config,file.Address),"Нет совпадающего адреса");
+                  !ContainsValue(config,file.Address),Ui.T("Нет совпадающего адреса", "No duplicate address"));
             bool distinct = true;
             foreach (var id in interfaces.Select(p => p.Key).Concat(config.Select(p => p.Key)).Distinct()
                          .Where(k => k.StartsWith("Wireguard",StringComparison.OrdinalIgnoreCase)))
@@ -83,17 +83,17 @@ internal sealed partial class RouterApi
                     wg?["peer"] == null || ContainsValue(wg["peer"],file.Peer))
                     distinct = false;
             }
-            Check(distinct,"Ключи отличаются от существующих · при скрытых ключах замена заблокирована");
+            Check(distinct,Ui.T("Ключи отличаются от существующих · при скрытых ключах замена заблокирована", "Keys differ from existing ones · hidden keys block replacement"));
         }
         else Check(previous != null && Online(interfaces[iface]) && Field(interfaces[iface],"address") == previous.Address,
-            "Подключение из сохранённого профиля активно");
+            Ui.T("Подключение из сохранённого профиля активно", "Saved connection is active"));
         if (!ready) return new(notes,null);
         var next = new TunnelProfile(iface,"",file?.Address ?? previous!.Address,file?.Endpoint ?? previous!.Endpoint,
             file?.Allowed ?? previous!.Allowed,routes,[],"") { Group = name };
         var plan = new Change(DateTimeOffset.Now,previous,next,new(),TunnelHistory.Pending,true);
         try { await CheckDefault(plan); }
         catch (InvalidDataException ex) { return new([..notes,ex.Message],null); }
-        catch { return new([..notes,"Не удалось прочитать действующие правила. Проверьте доступ к конфигурации."],null); }
+        catch { return new([..notes,Ui.T("Не удалось прочитать действующие правила. Проверьте доступ к конфигурации.", "Unable to read active rules. Check configuration access.")],null); }
         return new(notes,plan);
     }
 

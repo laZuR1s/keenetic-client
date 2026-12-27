@@ -10,7 +10,8 @@ public partial class Caption : UserControl
     {
         InitializeComponent();
         this.window = window;
-        Label.Text = window.Title;
+        Label.Text = window is UpdateWindow ? "keenetic-client" : window.Title;
+        BuildLabel.Text = UpdateCheck.Format(UpdateCheck.Current);
         if (window.ResizeMode == ResizeMode.NoResize) Min.Visibility = Max.Visibility = Visibility.Collapsed;
         window.StateChanged += (_,_) => Max.Content = window.WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
     }

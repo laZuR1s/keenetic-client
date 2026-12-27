@@ -99,7 +99,7 @@ internal static class SingleInstance
         {
             AllowOwnerForeground();
             signal.Set();
-            if (newer) MessageBox.Show("Старая версия занята или не может закрыться. Завершите операцию, выберите «Закрыть keenetic-client» в трее и снова запустите новую версию.", "keenetic-client");
+            if (newer) MessageBox.Show(Ui.T("Старая версия занята или не может закрыться. Завершите операцию, выберите «Закрыть keenetic-client» в трее и снова запустите новую версию.", "The previous version is busy or cannot close. Finish your work, select Exit keenetic-client in the tray and start the new version again."), "keenetic-client");
         }
         return false;
     }

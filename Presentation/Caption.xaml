@@ -2,7 +2,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Height="52">
  <UserControl.Resources>
   <Style TargetType="Button">
-   <Setter Property="FocusVisualStyle" Value="{StaticResource OrangeFocus}"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource GlassFocus}"/>
    <Setter Property="Foreground" Value="#F4F4FA"/><Setter Property="Background" Value="Transparent"/>
    <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
    <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="12"/>
@@ -13,18 +13,18 @@
     </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#333336"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="#975B23"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="Background" Value="{DynamicResource Glass.Selected}"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  </UserControl.Resources>
- <Border x:Name="Bar" Background="#121214" BorderBrush="#35353E" BorderThickness="0,0,0,1" Padding="16,2,6,0">
+ <Border x:Name="Bar" Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Edge}" BorderThickness="0,0,0,1" Padding="16,2,6,0">
   <DockPanel>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
     <ContentPresenter x:Name="Actions" WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Center" Margin="0,0,10,0"/>
-    <Button x:Name="Min" Content="&#xE921;" Click="Minimize" AutomationProperties.Name="Свернуть"/>
-    <Button x:Name="Max" Content="&#xE922;" Click="Maximize" AutomationProperties.Name="Развернуть или восстановить"/>
-    <Button Content="&#xE8BB;" Click="ExitClick" AutomationProperties.Name="Закрыть"/>
+    <Button x:Name="Min" Content="&#xE921;" Click="Minimize" AutomationProperties.Name="{DynamicResource Text.Minimize}"/>
+    <Button x:Name="Max" Content="&#xE922;" Click="Maximize" AutomationProperties.Name="{DynamicResource Text.MaximizeOrRestore}"/>
+    <Button Content="&#xE8BB;" Click="ExitClick" AutomationProperties.Name="{DynamicResource Text.Close}"/>
    </StackPanel>
    <!-- Векторный знак сохраняет резкость при любом масштабе Windows. -->
    <Grid Width="30" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" UseLayoutRounding="True">
@@ -32,9 +32,12 @@
     <Path Data="M 8,21 L 15,8 L 22,21" Stroke="#F3F2FA" StrokeThickness="2.5" StrokeLineJoin="Round"/>
     <Ellipse Width="8" Height="8" Fill="#F3F2FA" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,17,0,0"/>
     <Ellipse Width="8" Height="8" Fill="#F3F2FA" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,17,4,0"/>
-    <Ellipse Width="10" Height="10" Fill="#FFB669" VerticalAlignment="Top" Margin="0,3,0,0"/>
+    <Ellipse Width="10" Height="10" Fill="{DynamicResource Glass.Accent}" VerticalAlignment="Top" Margin="0,3,0,0"/>
    </Grid>
-   <TextBlock x:Name="Label" FontWeight="SemiBold" FontSize="16" Foreground="#F6F5F8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+   <Grid VerticalAlignment="Center"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <TextBlock x:Name="Label" MaxWidth="144" FontWeight="SemiBold" FontSize="15" Foreground="#F6F5F8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+   <TextBlock Grid.Column="1" x:Name="BuildLabel" FontSize="13" Margin="7,3,0,0" Foreground="#C8C8CF" TextTrimming="CharacterEllipsis"/>
+   </Grid>
   </DockPanel>
  </Border>
 </UserControl>

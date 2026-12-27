@@ -4,78 +4,107 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shell;
+using Microsoft.Win32;
 
 namespace KeeneticClients;
 
 internal static class Glass
 {
-    private const int ImmersiveDarkMode = 20, SystemBackdropType = 38, TransientWindow = 3;
+    internal const int DefaultTransparency = 50;
+    internal static string[] Palette => Ui.Palette;
+    internal static int Index { get; private set; }
+    internal static int Transparency { get; private set; }
+    internal static Color Accent => Parse(Palette[Index]);
+    internal static bool Enabled => WindowAppearance.Effects && Transparency > 0;
+
+    internal static void Initialize()
+    {
+        Index = Ui.Read("Accent",0,Palette.Length-1);
+        Transparency = Ui.Read("Transparency",DefaultTransparency,100);
+        Ui.ChangeLanguage(Ui.English);
+        Paint();
+    }
+
+    internal static void Set(int index,int transparency)
+    {
+        Index=index;
+        Transparency=transparency;
+        Paint();
+    }
+
+    private static Color Parse(string value) => (Color)ColorConverter.ConvertFromString(value);
+
+    // Меняем только кисти. Текст, значки и график не наследуют прозрачность панели.
+    internal static void Paint()
+    {
+        var resources = Application.Current.Resources;
+        double amount = Enabled ? Transparency / 100d : 0;
+        Color Fade(Color c,int minimum) => Color.FromArgb((byte)Math.Round(255-(255-minimum)*amount),c.R,c.G,c.B);
+        Color Mix(Color a,Color b,double share) => Color.FromRgb(
+            (byte)(a.R+(b.R-a.R)*share),(byte)(a.G+(b.G-a.G)*share),(byte)(a.B+(b.B-a.B)*share));
+        void Put(string key,Brush brush)
+        {
+            brush.Freeze();
+            resources[key]=brush;
+        }
+        void Surface(string key,string top,string bottom,int alpha)
+        {
+            var light=Parse(top);
+            var dark=Parse(bottom);
+            Put(key,new LinearGradientBrush
+            {
+                StartPoint=new Point(0,0), EndPoint=new Point(0,1),
+                GradientStops={
+                    new GradientStop(Fade(light,Math.Min(255,alpha+32)),0),
+                    new GradientStop(Fade(dark,alpha),.48),
+                    new GradientStop(Fade(Mix(dark,light,.22),alpha),1)
+                }
+            });
+        }
+        Surface("Glass.Panel","#29292C","#111114",78);
+        Surface("Glass.Dialog","#2D2D30","#161619",132);
+        Surface("Glass.Field","#242428","#101013",118);
+        Surface("Glass.Popup","#29292C","#141416",225);
+        Surface("Glass.Button","#39393D","#222225",120);
+        Surface("Glass.Hover","#45454A","#303034",155);
+        Surface("Glass.Track","#353538","#242426",125);
+        Put("Glass.Edge",new LinearGradientBrush(Parse("#62FFFFFF"),Parse("#29FFFFFF"),90));
+        Put("Glass.Accent",new SolidColorBrush(Accent));
+        Put("Glass.Line",new SolidColorBrush(Parse("#20FFFFFF")));
+        Put("Glass.Selected",new LinearGradientBrush(Fade(Mix(Parse("#1C1C20"),Accent,.32),185),
+            Fade(Mix(Parse("#161618"),Accent,.13),155),90));
+        Put("Glass.Tint",new SolidColorBrush(Fade(Parse("#0D0D0F"),114)));
+        Put("Glass.Shade",new SolidColorBrush(Fade(Parse("#08080B"),85)));
+        Put("Glass.Glow",new RadialGradientBrush(Color.FromArgb((byte)(72*amount),Accent.R,Accent.G,Accent.B),
+            Color.FromArgb(0,Accent.R,Accent.G,Accent.B))
+        {
+            Center=new Point(.05,-.14),GradientOrigin=new Point(.05,-.14),RadiusX=.73,RadiusY=.86
+        });
+    }
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
-    // Общий материал для панелей. Блик и ободок рисуются отдельно от содержимого.
-    private static LinearGradientBrush Gradient(string top, string middle, string bottom) => new()
-    {
-        StartPoint = new Point(0,0), EndPoint = new Point(.08,1),
-        GradientStops = {
-            new GradientStop(Parse(top),0), new GradientStop(Parse(middle),.36),
-            new GradientStop(Parse(bottom),1)
-        }
-    };
-
-    private static Color Parse(string value) => (Color)ColorConverter.ConvertFromString(value);
-
-    private static void Panel(Border panel, bool dense = false)
-    {
-        panel.BorderBrush = Gradient("#68FFFFFF","#16FFFFFF","#38E5E5E5");
-        panel.Background = dense
-            ? Gradient("#E529292B","#DE151517","#DF1B1B1D")
-            : Gradient("#912C2C2E","#820F0F11","#8C19191B");
-    }
-
-    private static Border Light(double x, double y, Color color) => new()
-    {
-        IsHitTestVisible = false,
-        Background = new RadialGradientBrush(color, Color.FromArgb(0,color.R,color.G,color.B))
-        {
-            Center = new Point(x,y), GradientOrigin = new Point(x,y), RadiusX = .72, RadiusY = .85
-        }
-    };
-
     internal static void Apply(Window window, Grid root, Caption caption)
     {
-        Panel(caption.Bar);
-        if (window is MainWindow main)
-        {
-            Panel(main.NavigationBar);
-            Panel(main.SettingsPanel);
-            Panel(main.Card,true);
-            Panel(main.Surface,true);
-            main.Layer.Background = main.Overlay.Background = new SolidColorBrush(Parse("#7706070D"));
-            main.ClientsPage.BorderBrush = Gradient("#61FFDEC6","#25FFFFFF","#4BC7C7C7");
-        }
-
-        // Цветовые пятна остаются видимыми и на системах без поддержки Acrylic.
-        var tint = new Border { Background = new SolidColorBrush(Parse("#0D0D0F")), IsHitTestVisible = false };
+        var tint=new Border { IsHitTestVisible=false };
+        var glow=new Border { IsHitTestVisible=false };
+        tint.SetResourceReference(Border.BackgroundProperty,"Glass.Tint");
+        glow.SetResourceReference(Border.BackgroundProperty,"Glass.Glow");
         root.Children.Insert(0,tint);
-        root.Children.Insert(1,Light(.07,-.09,Parse("#65C67848")));
-        root.Children.Insert(2,Light(.94,.93,Parse("#483B3B3B")));
+        root.Children.Insert(1,glow);
         if (!OperatingSystem.IsWindowsVersionAtLeast(10,0,22621)) return;
         window.SourceInitialized += (_,_) =>
         {
             var hwnd = new WindowInteropHelper(window).Handle;
-            int dark = 1, acrylic = TransientWindow;
-            if (DwmSetWindowAttribute(hwnd,ImmersiveDarkMode,ref dark,sizeof(int)) != 0 ||
-                DwmSetWindowAttribute(hwnd,SystemBackdropType,ref acrylic,sizeof(int)) != 0) return;
-
-            // Стекло расширяем от нижнего края, не захватывая системную полосу заголовка.
+            int dark = 1, acrylic = 3;
+            if (DwmSetWindowAttribute(hwnd,20,ref dark,sizeof(int)) != 0 ||
+                DwmSetWindowAttribute(hwnd,38,ref acrylic,sizeof(int)) != 0) return;
             var chrome = WindowChrome.GetWindowChrome(window);
             void Extend() => chrome.GlassFrameThickness = new Thickness(0,0,0,Math.Max(0,window.ActualHeight-caption.Height));
             window.SizeChanged += (_,_) => Extend();
             Extend();
             window.Background = Brushes.Transparent;
-            tint.Background = new SolidColorBrush(Parse("#9408080A"));
         };
     }
 }

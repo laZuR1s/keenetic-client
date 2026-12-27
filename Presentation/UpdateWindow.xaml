@@ -1,14 +1,14 @@
 <Window x:Class="KeeneticClients.UpdateWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Обновления keenetic-client"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="{DynamicResource Text.keeneticClientUpdates}"
         Width="420" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         Background="#101012" Foreground="#F4F4F6" FontFamily="Segoe UI" FontSize="15">
-  <StackPanel Margin="25">
+  <Border Margin="14" Padding="16" CornerRadius="15" BorderThickness="1" BorderBrush="{DynamicResource Glass.Edge}" Background="{DynamicResource Glass.Panel}"><StackPanel>
     <TextBlock x:Name="Versions" FontSize="21" FontWeight="SemiBold"/>
     <TextBlock x:Name="Message" TextWrapping="Wrap" Margin="0,12,0,18"/>
-    <ProgressBar x:Name="Progress" Visibility="Collapsed" Foreground="#FFB365" Height="6" Margin="0,0,0,16"/>
+    <ProgressBar x:Name="Progress" Visibility="Collapsed" Foreground="{DynamicResource Glass.Accent}" Height="6" Margin="0,0,0,16"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button x:Name="Later" Content="Позже" IsCancel="True" Margin="0,0,8,0"/>
-      <Button x:Name="Download" Background="#FFB365" Foreground="#101012" Content="Обновить" Click="DownloadClick"/>
+      <Button x:Name="Later" Content="{DynamicResource Text.Later}" IsCancel="True" Margin="0,0,8,0"/>
+      <Button x:Name="Download" Style="{StaticResource ChooseButton}" Content="{DynamicResource Text.Update}" Click="DownloadClick"/>
     </StackPanel>
-  </StackPanel>
+  </StackPanel></Border>
 </Window>

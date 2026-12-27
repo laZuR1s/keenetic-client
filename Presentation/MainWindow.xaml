@@ -7,15 +7,15 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="Row" Background="Transparent" Padding="18,12" BorderBrush="#35353E" BorderThickness="0,0,0,1">
+            <Border x:Name="Row" Background="Transparent" Padding="18,12" BorderBrush="{DynamicResource Glass.Line}" BorderThickness="0,1,0,0" CornerRadius="4" Margin="4,0">
               <ContentPresenter />
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Row" Property="Background" Value="#222225" />
+                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Glass.Hover}" />
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="Row" Property="Background" Value="#353038" />
+                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Glass.Selected}" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -25,11 +25,11 @@
     </ResourceDictionary>
   </Window.Resources>
   <Grid>
-  <DockPanel x:Name="Body"><Border x:Name="NavigationBar" DockPanel.Dock="Bottom" Background="#161618" BorderBrush="#3A3943" BorderThickness="1" CornerRadius="26" Padding="2" Margin="20,0,20,14">
+  <DockPanel x:Name="Body"><Border x:Name="NavigationBar" DockPanel.Dock="Bottom" Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Edge}" BorderThickness="1" CornerRadius="26" Padding="2" Margin="20,0,20,14">
     <UniformGrid x:Name="Navigation" PreviewKeyDown="NavigationKeyDown" Columns="3" Height="54">
-      <RadioButton x:Name="ClientsTab" Style="{StaticResource NavigationTab}" Tag="&#xE772;" Click="Navigate" Content="Клиенты"/>
-      <RadioButton x:Name="ProfileTab" Style="{StaticResource NavigationTab}" Tag="&#xE77B;" Click="Navigate" Content="Мой профиль"/>
-      <RadioButton x:Name="SettingsTab" Style="{StaticResource NavigationTab}" Tag="&#xE713;" Click="Navigate" Content="Настройки"/>
+      <RadioButton x:Name="ClientsTab" Style="{StaticResource NavigationTab}" Tag="&#xE772;" Click="Navigate" Content="{DynamicResource Text.Clients}"/>
+      <RadioButton x:Name="ProfileTab" Style="{StaticResource NavigationTab}" Tag="&#xE77B;" Click="Navigate" Content="{DynamicResource Text.MyProfile}"/>
+      <RadioButton x:Name="SettingsTab" Style="{StaticResource NavigationTab}" Tag="&#xE713;" Click="Navigate" Content="{DynamicResource Text.Settings}"/>
     </UniformGrid></Border><Grid Margin="28,20,28,12">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -38,16 +38,17 @@
     </Grid.RowDefinitions>
     <Grid x:Name="HeaderHolder" Margin="0,0,0,12">
       <StackPanel x:Name="HeaderActions" Orientation="Horizontal">
-        <Button x:Name="Action" Style="{StaticResource {x:Type Button}}" Click="ActionClick">Обновить</Button>
-        <Button x:Name="Logout" Style="{StaticResource {x:Type Button}}" Margin="8,0,0,0" Click="LogoutClick">Выйти</Button>
+        <Button x:Name="Action" Style="{StaticResource {x:Type Button}}" Click="ActionClick" Content="{DynamicResource Text.Refresh}"/>
+        <Button x:Name="Logout" Style="{StaticResource {x:Type Button}}" Margin="8,0,0,0" Click="LogoutClick" Content="{DynamicResource Text.SignOut}"/>
       </StackPanel>
       <TextBlock x:Name="RouterName" Foreground="#AAA9B4"/>
     </Grid>
-    <Border x:Name="ClientsPage" Grid.Row="1" Background="#161618" CornerRadius="16" BorderBrush="#393941" BorderThickness="1" Padding="8">
+    <Border x:Name="ClientsPage" Grid.Row="1" Background="{DynamicResource Glass.Panel}" CornerRadius="16" BorderBrush="{DynamicResource Glass.Edge}" BorderThickness="1" Padding="8">
       <Grid>
         <Grid.RowDefinitions>
           <RowDefinition Height="44" />
           <RowDefinition Height="*" />
+          <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Grid Margin="18,0">
           <Grid.ColumnDefinitions>
@@ -55,13 +56,13 @@
             <ColumnDefinition Width="2*" />
             <ColumnDefinition Width="16" />
           </Grid.ColumnDefinitions>
-          <TextBlock VerticalAlignment="Center" Text="Устройство" Foreground="#B3B1BF" />
-          <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="Политика доступа" Foreground="#B3B1BF" />
+          <TextBlock VerticalAlignment="Center" Text="{DynamicResource Text.Device}" Foreground="#B3B1BF" />
+          <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{DynamicResource Text.AccessPolicy}" Foreground="#B3B1BF" />
         </Grid>
         <ListBox x:Name="Rows" Grid.Row="1" BorderThickness="0" Background="Transparent" Foreground="#F2F1F4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="PickDevice">
           <ListBox.Template>
             <ControlTemplate TargetType="ListBox">
-              <ScrollViewer Style="{StaticResource DeviceScroll}" Background="#161618" Focusable="False">
+              <ScrollViewer Style="{StaticResource DeviceScroll}" Background="Transparent" Focusable="False">
                 <ItemsPresenter />
               </ScrollViewer>
             </ControlTemplate>
@@ -96,10 +97,10 @@
                     <TextBlock Foreground="#A4A2AF" FontSize="12">
                       <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                          <Setter Property="Text" Value="Не в сети" />
+                          <Setter Property="Text" Value="{DynamicResource Text.Offline}" />
                           <Style.Triggers>
                             <DataTrigger Binding="{Binding Active}" Value="True">
-                              <Setter Property="Text" Value="В сети" />
+                              <Setter Property="Text" Value="{DynamicResource Text.Online}" />
                             </DataTrigger>
                           </Style.Triggers>
                         </Style>
@@ -108,49 +109,58 @@
                   </StackPanel>
                 </Grid>
                 <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding PolicyName}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" Text="›" VerticalAlignment="Center" Foreground="#FFB66C" FontSize="20" />
+                <TextBlock Grid.Column="2" Text="›" VerticalAlignment="Center" Foreground="{DynamicResource Glass.Accent}" FontSize="20" />
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
+        <Grid Grid.Row="2" Margin="16,8,12,6" TextBlock.Foreground="#C7C7CE">
+          <TextBlock x:Name="CountLabel">
+            <TextBlock.Style><Style TargetType="TextBlock">
+              <Setter Property="Visibility" Value="Collapsed"/>
+              <Style.Triggers><DataTrigger Binding="{Binding Text,ElementName=Status}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+            </Style></TextBlock.Style>
+          </TextBlock>
+          <TextBlock x:Name="Status" Style="{StaticResource InlineMessage}" TextWrapping="Wrap" MaxHeight="64" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+        </Grid>
         <TextBlock x:Name="Empty" Grid.Row="1" TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#B9B7C2" Margin="20" />
       </Grid>
     </Border>
     <ScrollViewer Grid.Row="1" x:Name="ProfilePage" Visibility="Collapsed" Style="{StaticResource DeviceScroll}">
       <StackPanel Margin="0,0,8,24">
         <DockPanel>
-          <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Сменить основной клиент…" Click="ChoosePrimaryClick"/>
+          <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="{DynamicResource Text.ChangePrimaryDevice}" Click="ChoosePrimaryClick"/>
           <StackPanel Margin="0,0,12,0">
             <TextBlock x:Name="PrimaryName" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock x:Name="PrimaryInfo" Foreground="#B3B1BC" TextWrapping="Wrap"/>
           </StackPanel>
         </DockPanel>
         <WrapPanel x:Name="ProfilePolicies" Margin="0,10,0,10"/>
-        <Border x:Name="TrafficCard" Background="#161618" Padding="16,12" CornerRadius="12" Visibility="Collapsed">
+        <Border x:Name="TrafficCard" Background="{DynamicResource Glass.Panel}" BorderThickness="1" BorderBrush="{DynamicResource Glass.Edge}" Padding="16,12" CornerRadius="12" Visibility="Collapsed">
           <StackPanel>
             <DockPanel>
               <ComboBox DockPanel.Dock="Right" Width="128" Height="34" x:Name="Period" SelectedIndex="0">
-                <ComboBoxItem Content="3 минуты"/><ComboBoxItem Content="1 час"/>
-                <ComboBoxItem Content="3 часа"/><ComboBoxItem Content="24 часа"/>
+                <ComboBoxItem Content="{DynamicResource Text.3Minutes}"/><ComboBoxItem Content="{DynamicResource Text.1Hour}"/>
+                <ComboBoxItem Content="{DynamicResource Text.3Hours}"/><ComboBoxItem Content="{DynamicResource Text.24Hours}"/>
               </ComboBox>
-              <TextBlock Text="Трафик" VerticalAlignment="Center" FontSize="20" FontWeight="SemiBold"/>
+              <TextBlock Text="{DynamicResource Text.Traffic}" VerticalAlignment="Center" FontSize="20" FontWeight="SemiBold"/>
             </DockPanel>
             <TextBlock x:Name="TrafficNote" Foreground="#C4C3CE" Style="{StaticResource InlineMessage}" TextWrapping="Wrap"/>
             <StackPanel x:Name="Measurements" Visibility="Collapsed">
               <UniformGrid Columns="3" Margin="0,8,0,8">
-                <StackPanel><TextBlock Foreground="#77DCCC" Text="↓ Получено"/><TextBlock x:Name="Received" FontWeight="SemiBold" FontSize="17"/></StackPanel>
-                <StackPanel><TextBlock Foreground="#FFB365" Text="↑ Отправлено"/><TextBlock x:Name="Sent" FontWeight="SemiBold" FontSize="17"/></StackPanel>
-                <StackPanel><TextBlock Foreground="#C4C3CE" Text="Всего"/><TextBlock x:Name="Total" FontWeight="SemiBold" FontSize="17"/></StackPanel>
+                <StackPanel><TextBlock Foreground="#77DCCC" Text="{DynamicResource Text.Received}"/><TextBlock x:Name="Received" FontWeight="SemiBold" FontSize="17"/></StackPanel>
+                <StackPanel><TextBlock Foreground="#FFB365" Text="{DynamicResource Text.Sent}"/><TextBlock x:Name="Sent" FontWeight="SemiBold" FontSize="17"/></StackPanel>
+                <StackPanel><TextBlock Foreground="#C4C3CE" Text="{DynamicResource Text.Total}"/><TextBlock x:Name="Total" FontWeight="SemiBold" FontSize="17"/></StackPanel>
               </UniformGrid>
               <WrapPanel>
-                <TextBlock Text="Общий трафик устройства" FontWeight="SemiBold" Margin="0,0,16,0"/>
+                <TextBlock Text="{DynamicResource Text.TotalDeviceTraffic}" FontWeight="SemiBold" Margin="0,0,16,0"/>
                 <TextBlock x:Name="Down" Foreground="#77DCCC" Margin="0,0,12,0"/>
                 <TextBlock x:Name="Up" Foreground="#FFB365"/>
               </WrapPanel>
               <Canvas x:Name="Plot" Height="84" Margin="0,10,0,4" ClipToBounds="True" SizeChanged="ResizePlot"/>
               <DockPanel TextBlock.Foreground="#B3B1BC" TextBlock.FontSize="12">
                 <TextBlock x:Name="RangeStart" DockPanel.Dock="Left"/>
-                <TextBlock Text="Сейчас" DockPanel.Dock="Right"/>
+                <TextBlock Text="{DynamicResource Text.Now}" DockPanel.Dock="Right"/>
                 <TextBlock x:Name="Scale" TextAlignment="Center"/>
               </DockPanel>
             </StackPanel>
@@ -159,13 +169,34 @@
       </StackPanel>
     </ScrollViewer>
     <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" Style="{StaticResource DeviceScroll}">
-      <StackPanel Margin="0,0,8,2">
-        <Border x:Name="SettingsPanel" Background="#161618" Padding="16,6" CornerRadius="16" BorderThickness="1">
+      <StackPanel Margin="0,0,8,20">
+        <Border x:Name="SettingsPanel" BorderBrush="{DynamicResource Glass.Edge}" Background="{DynamicResource Glass.Panel}" Padding="16,6" CornerRadius="16" BorderThickness="1">
           <StackPanel>
-            <CheckBox x:Name="AutoStart" Style="{StaticResource SettingSwitch}" Content="Запускать при входе в Windows" Click="SettingsChanged"/>
-            <CheckBox x:Name="StartMinimized" Style="{StaticResource SettingSwitch}" Content="Запускать свёрнутым" Click="SettingsChanged"/>
-            <CheckBox x:Name="HideOnClose" Style="{StaticResource SettingSwitch}" Content="Сворачивать в трей при закрытии" Click="SettingsChanged"/>
-            <TextBlock x:Name="SettingsMessage" Style="{StaticResource InlineMessage}" Foreground="#FFBD85" TextWrapping="Wrap"/>
+            <CheckBox x:Name="AutoStart" Style="{StaticResource SettingSwitch}" Content="{DynamicResource Text.StartWhenISignInToWindows}" Click="SettingsChanged"/>
+            <CheckBox x:Name="StartMinimized" Style="{StaticResource SettingSwitch}" Content="{DynamicResource Text.StartMinimized}" Click="SettingsChanged"/>
+            <CheckBox x:Name="HideOnClose" Style="{StaticResource SettingSwitch}" Content="{DynamicResource Text.MinimizeToTrayOnClose}" Click="SettingsChanged"/>
+            <TextBlock x:Name="SettingsMessage" Style="{StaticResource InlineMessage}" Foreground="{DynamicResource Glass.Accent}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <Border Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Edge}" BorderThickness="1" CornerRadius="16" Padding="16,14" Margin="0,12,0,0">
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Text.AppearanceAndLanguage}" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+            <DockPanel>
+              <ComboBox DockPanel.Dock="Right" x:Name="LanguageChoice" MinWidth="146" Height="34" SelectionChanged="LanguageChanged" AutomationProperties.Name="{DynamicResource Text.AppLanguage}">
+                <ComboBoxItem Content="Русский"/><ComboBoxItem Content="English"/>
+              </ComboBox>
+              <TextBlock Text="{DynamicResource Text.AppLanguage}" VerticalAlignment="Center"/>
+            </DockPanel>
+            <DockPanel Margin="0,14,0,3">
+              <TextBlock DockPanel.Dock="Right" x:Name="GlassValue" Foreground="{DynamicResource Glass.Accent}"/>
+              <TextBlock Text="{DynamicResource Text.Transparency}"/>
+            </DockPanel>
+            <Slider x:Name="GlassSlider" AutomationProperties.Name="{DynamicResource Text.Transparency}" ValueChanged="AdjustGlass" Style="{StaticResource GlassSliderStyle}"
+                    Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"/>
+            <TextBlock x:Name="GlassReason" TextWrapping="Wrap" Foreground="#C5C5CA" FontSize="13" Style="{StaticResource InlineMessage}"/>
+            <TextBlock Text="{DynamicResource Text.AccentColor}" Margin="0,11,0,7"/>
+            <UniformGrid Columns="3" x:Name="Swatches"/>
+            <Button Click="ResetAppearance" Content="{DynamicResource Text.ResetAppearance}" HorizontalAlignment="Left" Margin="0,6,0,0"/>
           </StackPanel>
         </Border>
         <Grid Margin="0,12,0,0">
@@ -177,14 +208,14 @@
           <Button x:Name="CheckButton" Click="CheckUpdates" MinWidth="192">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Content" Value="Обновить"/>
-                <Setter Property="Background" Value="#FFB365"/>
-                <Setter Property="Foreground" Value="#101012"/>
+                <Setter Property="Content" Value="{DynamicResource Text.Update}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Glass.Accent}"/>
+                <Setter Property="Background" Value="{DynamicResource Glass.Selected}"/>
                 <Style.Triggers>
                   <Trigger Property="Tag" Value="{x:Null}">
-                    <Setter Property="Content" Value="Проверить обновления"/>
-                    <Setter Property="Background" Value="#202023"/>
-                    <Setter Property="Foreground" Value="#F2F1F4"/>
+                    <Setter Property="Content" Value="{DynamicResource Text.CheckForUpdates}"/>
+                    <Setter Property="Background" Value="{DynamicResource Glass.Button}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource Glass.Edge}"/>
                   </Trigger>
                 </Style.Triggers>
               </Style>
@@ -192,15 +223,15 @@
           </Button>
           <TextBlock Grid.Column="1" x:Name="UpdateMessage" Margin="12,0" VerticalAlignment="Center"
                      Foreground="#C7C6D0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-          <Button Grid.Column="2" x:Name="AboutButton" Click="OpenAbout" Content="О приложении  ›"/>
+          <Button Grid.Column="2" x:Name="AboutButton" Click="OpenAbout" Content="{DynamicResource Text.About}"/>
         </Grid>
-        <TextBlock Text="Туннель и маршруты" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,8"/>
+        <TextBlock Text="{DynamicResource Text.TunnelAndRoutes}" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,8"/>
         <WrapPanel>
-          <Button Content="Загрузить конфигурацию" Click="ImportTunnel" Margin="0,0,8,6"/>
-          <Button Content="Обновить маршруты" Click="ImportRoutes" Margin="0,0,8,6"/>
-          <Button Content="История" Click="TunnelHistory" Margin="0,0,0,6"/>
+          <Button Content="{DynamicResource Text.ImportConfiguration}" Click="ImportTunnel" Margin="0,0,8,6"/>
+          <Button Content="{DynamicResource Text.UpdateRoutes}" Click="ImportRoutes" Margin="0,0,8,6"/>
+          <Button Content="{DynamicResource Text.History}" Click="TunnelHistory" Margin="0,0,0,6"/>
         </WrapPanel>
-        <Button x:Name="FutureToggle" Content="›  В будущих версиях" HorizontalAlignment="Left" Click="ToggleFuture" Margin="0,14,0,6"/>
+        <Button x:Name="FutureToggle" Content="{DynamicResource Text.ComingSoon}" HorizontalAlignment="Left" Click="ToggleFuture" Margin="0,14,0,6"/>
         <UniformGrid x:Name="FutureActions" Visibility="Collapsed" Columns="2" SizeChanged="LayoutFutureActions" Margin="0,0,0,8">
           <UniformGrid.Resources>
             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -208,26 +239,22 @@
               <Setter Property="Focusable" Value="False"/>
                 <Setter Property="Margin" Value="4,3"/>
               <Setter Property="Foreground" Value="#C4C3CD"/>
-              <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-                <Border CornerRadius="8" Background="#18181A" Padding="{TemplateBinding Padding}">
-                  <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-              </ControlTemplate></Setter.Value></Setter>
+
             </Style>
           </UniformGrid.Resources>
-          <Button Content="Управление устройствами"/>
-          <Button Content="Групповая смена политики"/>
-          <Button Content="Редактор политик"/>
-          <Button Content="Состояние роутера"/>
-          <Button Content="История присутствия"/>
-          <Button Content="Системный журнал"/>
-          <Button Content="Проверка связи и маршрута"/>
+          <Button Content="{DynamicResource Text.DeviceManagement}"/>
+          <Button Content="{DynamicResource Text.BulkPolicyChanges}"/>
+          <Button Content="{DynamicResource Text.PolicyEditor}"/>
+          <Button Content="{DynamicResource Text.RouterStatus}"/>
+          <Button Content="{DynamicResource Text.PresenceHistory}"/>
+          <Button Content="{DynamicResource Text.SystemLog}"/>
+          <Button Content="{DynamicResource Text.ConnectionAndRouteCheck}"/>
         </UniformGrid>
       </StackPanel>
     </ScrollViewer>
     <ScrollViewer Grid.Row="1" x:Name="AboutPage" Style="{StaticResource DeviceScroll}" Visibility="Collapsed">
       <StackPanel HorizontalAlignment="Left" MaxWidth="440">
-        <Button Click="BackToSettings" Content="‹  Настройки" HorizontalAlignment="Left"/>
+        <Button Click="BackToSettings" Content="{DynamicResource Text.BackSettings}" HorizontalAlignment="Left"/>
         <DockPanel Margin="0,14,0,10">
           <Image x:Name="AboutIcon" Width="112" Height="112" HorizontalAlignment="Left" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,18,0" AutomationProperties.Name="keenetic-client"/>
           <StackPanel VerticalAlignment="Center">
@@ -235,46 +262,43 @@
             <TextBlock x:Name="AppVersion" Foreground="#ACAAB8" Margin="0,2,0,0"/>
           </StackPanel>
         </DockPanel>
-        <TextBlock Text="Список устройств домашней сети и управление политиками доступа Keenetic." TextWrapping="Wrap"/>
-        <TextBlock Text="Контакты" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,8"/>
-        <Button Click="OpenLink" Tag="https://github.com/laZuR1s" Content="Александр · @laZuR1s на GitHub"/>
-        <Button Margin="0,6" Click="OpenLink" Tag="https://github.com/laZuR1s/keenetic-client/issues" Content="Сообщить о проблеме"/>
-        <Button Click="OpenLink" Tag="https://github.com/laZuR1s/keenetic-client" Content="Исходный код"/>
+        <TextBlock Text="{DynamicResource Text.AppDescription}" TextWrapping="Wrap"/>
+        <TextBlock Text="{DynamicResource Text.Contact}" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,8"/>
+        <Button Click="OpenLink" Tag="https://github.com/laZuR1s" Content="{DynamicResource Text.AlexanderLaZuR1sOnGitHub}"/>
+        <Button Margin="0,6" Click="OpenLink" Tag="https://github.com/laZuR1s/keenetic-client/issues" Content="{DynamicResource Text.ReportAnIssue}"/>
+        <Button Click="OpenLink" Tag="https://github.com/laZuR1s/keenetic-client" Content="{DynamicResource Text.SourceCode}"/>
       </StackPanel>
     </ScrollViewer>
-    <TextBlock x:Name="CountLabel" Grid.Row="2" Foreground="#BBB9C4" Margin="0,10,0,0">
-      <TextBlock.Style><Style TargetType="TextBlock">
-        <Setter Property="Visibility" Value="Collapsed"/>
-        <Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions>
-          <Condition Binding="{Binding Visibility,ElementName=ClientsPage}" Value="Visible"/>
-          <Condition Binding="{Binding Text,ElementName=Status}" Value=""/>
-        </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible"/></MultiDataTrigger></Style.Triggers>
+    <TextBlock Grid.Row="2" Margin="0,8,0,0" Foreground="#BBB9C4" TextWrapping="Wrap" Text="{Binding Text,ElementName=Status}">
+      <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource InlineMessage}">
+        <Style.Triggers><DataTrigger Binding="{Binding Visibility,ElementName=ClientsPage}" Value="Visible">
+          <Setter Property="Visibility" Value="Collapsed"/>
+        </DataTrigger></Style.Triggers>
       </Style></TextBlock.Style>
     </TextBlock>
-    <TextBlock x:Name="Status" Style="{StaticResource InlineMessage}" Grid.Row="2" Margin="0,13,0,0" Foreground="#BBB9C4" TextWrapping="Wrap" />
   </Grid>
   </DockPanel>
-    <Border x:Name="Overlay" Background="#BB09090E" Visibility="Collapsed" MouseLeftButtonDown="OnBackdrop">
-      <Border x:Name="Card" MaxWidth="440" Background="#19191C" BorderBrush="#44434D" BorderThickness="1" CornerRadius="18" Padding="27" VerticalAlignment="Center" Margin="14">
+    <Border x:Name="Overlay" Background="{DynamicResource Glass.Shade}" Visibility="Collapsed" MouseLeftButtonDown="OnBackdrop">
+      <Border x:Name="Card" MaxWidth="440" Background="{DynamicResource Glass.Dialog}" BorderBrush="{DynamicResource Glass.Edge}" BorderThickness="1" CornerRadius="18" Padding="27" VerticalAlignment="Center" Margin="14">
         <ScrollViewer Style="{StaticResource DeviceScroll}"><StackPanel>
           <TextBlock x:Name="DeviceName" FontSize="27" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock x:Name="DeviceInfo" Foreground="#B3B1BC" Margin="0,5,0,22" />
-          <Button x:Name="MakePrimary" Content="Сделать основным" Click="MakePrimaryClick" HorizontalAlignment="Left" Margin="0,0,0,12"/><TextBlock Text="Политика доступа" Foreground="#C8C5CD" Margin="0,0,0,8" />
+          <Button x:Name="MakePrimary" Content="{DynamicResource Text.SetAsPrimary}" Click="MakePrimaryClick" HorizontalAlignment="Left" Margin="0,0,0,12"/><TextBlock Text="{DynamicResource Text.AccessPolicy}" Foreground="#C8C5CD" Margin="0,0,0,8" />
           <ComboBox x:Name="Choices" MinHeight="38" SelectionChanged="ChoiceChanged">
             <ComboBox.ItemTemplate>
               <DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
             </ComboBox.ItemTemplate>
           </ComboBox>
-          <TextBlock x:Name="CardMessage" Style="{StaticResource InlineMessage}" TextWrapping="Wrap" Foreground="#FFBF83" Margin="0,9,0,0" />
+          <TextBlock x:Name="CardMessage" Style="{StaticResource InlineMessage}" TextWrapping="Wrap" Foreground="{DynamicResource Glass.Accent}" Margin="0,9,0,0" />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button x:Name="Cancel" Click="CancelClick" Content="Закрыть" />
-            <Button x:Name="Apply" Click="ApplyClick" Background="#FFB365" Foreground="#171417" Margin="8,0,0,0" Content="Применить" />
+            <Button x:Name="Cancel" Click="CancelClick" Content="{DynamicResource Text.Close}" />
+            <Button x:Name="Apply" Click="ApplyClick" Style="{StaticResource ChooseButton}" Margin="8,0,0,0" Content="{DynamicResource Text.Apply}" />
           </StackPanel>
         </StackPanel></ScrollViewer>
       </Border>
     </Border>
-    <Border x:Name="Layer" Background="#BB09090E" Visibility="Collapsed" MouseLeftButtonDown="OnBackdrop">
-      <Border x:Name="Surface" MaxWidth="640" MaxHeight="610" Margin="20" Padding="20" CornerRadius="16" Background="#1A1A1D" BorderBrush="#464650" BorderThickness="1"/>
+    <Border x:Name="Layer" Background="{DynamicResource Glass.Shade}" Visibility="Collapsed" MouseLeftButtonDown="OnBackdrop">
+      <Border x:Name="Surface" MaxWidth="640" MaxHeight="610" Margin="16" Padding="18,14" CornerRadius="16" Background="{DynamicResource Glass.Dialog}" BorderBrush="{DynamicResource Glass.Edge}" BorderThickness="1"/>
     </Border>
   </Grid>
 </Window>

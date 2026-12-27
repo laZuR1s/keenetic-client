@@ -18,13 +18,13 @@ internal sealed class TunnelFile
 
     internal static string ReadText(string path)
     {
-        if (new FileInfo(path).Length is 0 or > 1048576) throw new InvalidDataException("Пустой файл или размер более 1 МБ.");
+        if (new FileInfo(path).Length is 0 or > 1048576) throw new InvalidDataException(Ui.T("Пустой файл или размер более 1 МБ.", "File is empty or larger than 1 MB."));
         return File.ReadAllText(path,new UTF8Encoding(false,true));
     }
 
     internal static TunnelFile Load(string path)
     {
-        if (!Path.GetExtension(path).Equals(".conf",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Выберите .conf WireGuard.");
+        if (!Path.GetExtension(path).Equals(".conf",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(Ui.T("Выберите .conf WireGuard.", "Select a WireGuard .conf file."));
         var values = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         int section = 0;
         foreach (string raw in ReadText(path).Split('\n'))
@@ -38,15 +38,15 @@ internal sealed class TunnelFile
                 ["PublicKey","PresharedKey","AllowedIPs","Endpoint","PersistentKeepalive"];
             if (section == 0 || pair.Length != 2 || !valid.Contains(pair[0],StringComparer.OrdinalIgnoreCase) ||
                 pair[1].Length == 0 || !values.TryAdd(pair[0],pair[1]))
-                throw new InvalidDataException("Поддерживается один узел WireGuard. Есть неизвестное поле, повтор или неверная секция.");
+                throw new InvalidDataException(Ui.T("Поддерживается один узел WireGuard. Есть неизвестное поле, повтор или неверная секция.", "Only one WireGuard peer is supported. Check for unknown fields, duplicates or invalid sections."));
         }
-        string Required(string name) => values.GetValueOrDefault(name) ?? throw new InvalidDataException($"Не заполнено поле {name}.");
+        string Required(string name) => values.GetValueOrDefault(name) ?? throw new InvalidDataException((Ui.English ? $"Missing field: {name}." : $"Не заполнено поле {name}."));
         string Key(string name)
         {
             var key = Required(name);
             Span<byte> bytes = stackalloc byte[32];
             if (!Regex.IsMatch(key,@"^[A-Za-z0-9+/]{43}=$") || !Convert.TryFromBase64String(key,bytes,out var n) ||
-                n != 32 || bytes.IndexOfAnyExcept((byte)0) < 0) throw new InvalidDataException($"Некорректный ключ {name}.");
+                n != 32 || bytes.IndexOfAnyExcept((byte)0) < 0) throw new InvalidDataException((Ui.English ? $"Invalid {name} key." : $"Некорректный ключ {name}."));
             CryptographicOperations.ZeroMemory(bytes);
             return key;
         }
@@ -54,18 +54,18 @@ internal sealed class TunnelFile
         {
             if (!values.ContainsKey(name)) return 0;
             return int.TryParse(Required(name),out var value) && value >= min && value <= max ? value :
-                throw new InvalidDataException($"Проверьте {name}.");
+                throw new InvalidDataException((Ui.English ? $"Check {name}." : $"Проверьте {name}."));
         }
         var endpoint = Required("Endpoint").Split(':');
         if (endpoint.Length != 2 || !Routes.Host(endpoint[0]) || !ushort.TryParse(endpoint[1],NumberStyles.None,CultureInfo.InvariantCulture,out var port) || port == 0)
-            throw new InvalidDataException("Ожидается адрес сервера и порт. В этой сборке доступны только IPv4 и доменные имена.");
+            throw new InvalidDataException(Ui.T("Ожидается адрес сервера и порт. В этой сборке доступны только IPv4 и доменные имена.", "Enter a server and port. This build supports IPv4 and domain names only."));
         string[] List(string field) => Required(field).Split(',',StringSplitOptions.TrimEntries);
         var addresses = List("Address");
         if (addresses.Length != 1 || !Routes.V4(addresses[0].Split('/')[0]) || !IPNetwork.TryParse(addresses[0],out var address)
             || address.PrefixLength != 32 || IPAddress.IsLoopback(address.BaseAddress) || address.BaseAddress.Equals(IPAddress.Any))
-            throw new InvalidDataException("Для безопасной замены нужен один IPv4-адрес интерфейса с маской /32.");
+            throw new InvalidDataException(Ui.T("Для безопасной замены нужен один IPv4-адрес интерфейса с маской /32.", "Safe replacement requires one IPv4 interface address with a /32 prefix."));
         string[] dns = values.ContainsKey("DNS") ? List("DNS") : [];
-        if (dns.Any(ip => !Routes.V4(ip))) throw new InvalidDataException("Для DNS нужны IPv4-адреса.");
+        if (dns.Any(ip => !Routes.V4(ip))) throw new InvalidDataException(Ui.T("Для DNS нужны IPv4-адреса.", "Use IPv4 addresses for DNS."));
         var allowed = List("AllowedIPs").Select(Routes.Network).Distinct().ToArray();
         return new TunnelFile { Address = address.BaseAddress.ToString(), Allowed = allowed, Dns = dns,
             Private = Key("PrivateKey"), Peer = Key("PublicKey"), Endpoint = Required("Endpoint"),
@@ -86,7 +86,7 @@ internal sealed record Routes(string Name, string Version, string[] Rules)
     {
         if (V4(ip)) ip += "/32";
         if (!V4(ip.Split('/')[0]) || !IPNetwork.TryParse(ip,out var net))
-            throw new InvalidDataException("Проверьте IPv4-адреса, маски подсетей и AllowedIPs. IPv6 не поддерживается.");
+            throw new InvalidDataException(Ui.T("Проверьте IPv4-адреса, маски подсетей и AllowedIPs. IPv6 не поддерживается.", "Check IPv4 addresses, subnet masks and AllowedIPs. IPv6 is unsupported."));
         return net.ToString();
     }
     internal static Routes All => new("Весь трафик IPv4","1",["0.0.0.0/0"]);
@@ -101,19 +101,19 @@ internal sealed record Routes(string Name, string Version, string[] Rules)
             string line = raw.Split('#',2)[0].Trim().ToLowerInvariant();
             if (line.Length == 0) continue;
             string normalized = !V4(line) && Host(line) ? line : Network(line);
-            if (normalized == "0.0.0.0/0") throw new InvalidDataException("Для маршрута по умолчанию выберите весь трафик.");
+            if (normalized == "0.0.0.0/0") throw new InvalidDataException(Ui.T("Для маршрута по умолчанию выберите весь трафик.", "Select all traffic for the default route."));
             rules.Add(normalized);
         }
-        if (rules.Count is 0 or > 2000) throw new InvalidDataException("Нужно от 1 до 2000 правил, по одному на строку.");
+        if (rules.Count is 0 or > 2000) throw new InvalidDataException(Ui.T("Нужно от 1 до 2000 правил, по одному на строку.", "Enter 1 to 2,000 rules, one per line."));
         string id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n',rules))))[..10];
         return new(Path.GetFileNameWithoutExtension(path),id,rules.ToArray());
     }
     internal void Validate(string[] allowed)
     {
         var nets = allowed.Select(s => IPNetwork.Parse(s)).ToArray();
-        if (Domains && !allowed.Contains("0.0.0.0/0")) throw new InvalidDataException("Для доменов нужен AllowedIPs 0.0.0.0/0.");
+        if (Domains && !allowed.Contains("0.0.0.0/0")) throw new InvalidDataException(Ui.T("Для доменов нужен AllowedIPs 0.0.0.0/0.", "Domains require AllowedIPs 0.0.0.0/0."));
         foreach (var range in Rules.Where(r => r.Contains('/')).Select(s => IPNetwork.Parse(s)))
             if (!nets.Any(n => n.PrefixLength <= range.PrefixLength && n.Contains(range.BaseAddress)))
-                throw new InvalidDataException($"AllowedIPs не покрывает сеть {range}.");
+                throw new InvalidDataException((Ui.English ? $"AllowedIPs does not cover {range}." : $"AllowedIPs не покрывает сеть {range}."));
     }
 }

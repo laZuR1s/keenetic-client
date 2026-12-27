@@ -5,40 +5,40 @@
         </Style.Triggers>
     </Style>
     <Style x:Key="Input" TargetType="Control">
-        <Setter Property="Background" Value="#212124"/>
+        <Setter Property="Background" Value="{DynamicResource Glass.Field}"/>
         <Setter Property="Foreground" Value="#F2F1F4"/>
-        <Setter Property="BorderBrush" Value="#60606C"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Glass.Edge}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Padding" Value="8,4"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Style.Triggers>
-            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#FFB365"/></Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Glass.Accent}"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#ABAAB5"/><Setter Property="BorderBrush" Value="#45454F"/></Trigger>
         </Style.Triggers>
     </Style>
     <ControlTemplate x:Key="TextInput" TargetType="Control">
-        <Border CornerRadius="5" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}">
+        <Border CornerRadius="7" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}">
             <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False"/>
         </Border>
     </ControlTemplate>
     <Style TargetType="TextBox" BasedOn="{StaticResource Input}">
         <Setter Property="Template" Value="{StaticResource TextInput}"/>
-        <Setter Property="CaretBrush" Value="White"/><Setter Property="SelectionBrush" Value="#99704C"/>
+        <Setter Property="CaretBrush" Value="White"/><Setter Property="SelectionBrush" Value="{DynamicResource Glass.Accent}"/>
     </Style>
     <Style TargetType="PasswordBox" BasedOn="{StaticResource Input}">
         <Setter Property="Template" Value="{StaticResource TextInput}"/>
-        <Setter Property="CaretBrush" Value="White"/><Setter Property="SelectionBrush" Value="#99704C"/>
+        <Setter Property="CaretBrush" Value="White"/><Setter Property="SelectionBrush" Value="{DynamicResource Glass.Accent}"/>
     </Style>
     <Style TargetType="ComboBoxItem">
         <Setter Property="Padding" Value="10,6"/>
         <Setter Property="Foreground" Value="#F2F1F4"/>
-        <Setter Property="Background" Value="#212124"/>
+        <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
             <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter/></Border>
         </ControlTemplate></Setter.Value></Setter>
         <Style.Triggers>
-            <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#604934"/></Trigger>
-            <Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="#50505D"/></Trigger>
+            <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource Glass.Selected}"/></Trigger>
+            <Trigger Property="IsHighlighted" Value="True"><Setter Property="Background" Value="{DynamicResource Glass.Hover}"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#ABAAB5"/></Trigger>
         </Style.Triggers>
     </Style>
@@ -46,7 +46,7 @@
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
             <Grid>
-                <Border CornerRadius="5" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"/>
+                <Border CornerRadius="7" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}"/>
                 <ToggleButton x:Name="Toggle" Focusable="False" ClickMode="Press"
                               IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                     <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
@@ -59,7 +59,7 @@
                     IsReadOnly="{TemplateBinding IsReadOnly}" Foreground="{TemplateBinding Foreground}"/>
                 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True" Focusable="False">
                     <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                            Background="#212124" BorderBrush="#60606C" BorderThickness="1" CornerRadius="4">
+                            Background="{DynamicResource Glass.Popup}" BorderBrush="{DynamicResource Glass.Edge}" BorderThickness="1" CornerRadius="4">
                         <ScrollViewer Style="{StaticResource DeviceScroll}" VerticalScrollBarVisibility="Auto"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
                     </Border>
                 </Popup>

@@ -7,7 +7,7 @@ namespace KeeneticClients;
 internal sealed class TrayMenu : ContextMenuStrip
 {
     private static readonly Color Panel = Color.FromArgb(24, 24, 26);
-    private static readonly Color Accent = Color.FromArgb(255, 179, 101);
+    private static Color Accent => Color.FromArgb(Glass.Accent.R,Glass.Accent.G,Glass.Accent.B);
 
     internal TrayMenu()
     {
@@ -35,14 +35,24 @@ internal sealed class TrayMenu : ContextMenuStrip
 
     private sealed class MenuRenderer : ToolStripProfessionalRenderer
     {
-        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e) { }
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            using var pen = new Pen(Color.FromArgb(80,80,85));
+            e.Graphics.DrawRectangle(pen,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);
+        }
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
-        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) => e.Graphics.Clear(Panel);
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            var bounds = e.ToolStrip.ClientRectangle;
+            if (bounds.Width<=0 || bounds.Height<=0) return;
+            using var fill = new LinearGradientBrush(bounds,Color.FromArgb(38,38,41),Panel,90f);
+            e.Graphics.FillRectangle(fill,bounds);
+        }
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
             if (e.Item.Selected && e.Item.Enabled)
             {
-                using var fill = new SolidBrush(e.Item.Pressed ? Color.FromArgb(109, 72, 43) : Color.FromArgb(72, 57, 46));
+                using var fill = new SolidBrush(Color.FromArgb(e.Item.Pressed ? 95 : 54,Accent));
                 e.Graphics.FillRectangle(fill, new Rectangle(Point.Empty, e.Item.Size));
             }
         }

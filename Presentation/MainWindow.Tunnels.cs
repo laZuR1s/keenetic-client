@@ -25,7 +25,7 @@ public partial class MainWindow
             history.Read();
             ShowLayer(new TunnelWizard(this,mode,history));
         }
-        catch { Status.Text = "Не удалось открыть историю. Изменения заблокированы до восстановления резервных данных."; }
+        catch { Status.Text = Ui.T("Не удалось открыть историю. Изменения заблокированы до восстановления резервных данных.", "Cannot open history. Changes are blocked until backup data is restored."); }
     }
 
     private sealed class TunnelWizard : UserControl
@@ -41,7 +41,7 @@ public partial class MainWindow
         string? configPath, listPath;
         Change? preview;
         int selectedMode = -1;
-        const string Warning = "Изменения затронут все устройства, использующие политику „По умолчанию“";
+        static string Warning => Ui.T("Изменения затронут все устройства, использующие политику „По умолчанию“", "Changes affect every device using the Default policy");
         readonly TextBlock feedback = Label("");
         readonly bool rulesOnly;
         readonly string name = "KC"+Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
@@ -49,18 +49,18 @@ public partial class MainWindow
         TunnelFile? file;
         Routes? rules;
         TunnelProfile? Previous => history.Current;
-        internal bool CanLeave() => !working && (!dirty || Confirm("Отменить несохранённые изменения?"));
+        internal bool CanLeave() => !working && (!dirty || Confirm(Ui.T("Отменить несохранённые изменения?", "Discard unsaved changes?")));
         bool Confirm(string message) => MessageBox.Show(owner,message,"keenetic-client",MessageBoxButton.YesNo,
             MessageBoxImage.Warning,MessageBoxResult.No) == MessageBoxResult.Yes;
 
         static TextBlock Label(string text,int size=15) => new() { Text=text,FontSize=size,
             Foreground= size > 16 ? Brushes.White : Brushes.LightGray, TextWrapping=TextWrapping.Wrap,
-            Margin=new Thickness(0,4,8,8) };
+            Margin=new Thickness(0,3,8,5) };
         void Text(string text,int size=15) => page.Children.Add(Label(text,size));
         Button Add(string caption,Action action,Panel? panel=null,bool accent=false)
         {
             var button = new Button { Content=caption,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,4,8,4) };
-            if (accent) { button.Foreground=Brushes.Black; button.Background=new SolidColorBrush(Color.FromRgb(255,179,101)); }
+            if (accent) button.SetResourceReference(StyleProperty,"ChooseButton");
             button.Click += (_,_)=>action();
             (panel ?? page).Children.Add(button);
             return button;
@@ -86,12 +86,13 @@ public partial class MainWindow
             Grid.SetRow(footer,1);
             layout.Children.Add(footer);
             var warning=Label(Warning,14);
-            warning.Foreground=Brushes.SandyBrown;
+            warning.Margin=new Thickness(0,7,0,5);
+            warning.SetResourceReference(TextBlock.ForegroundProperty,"Glass.Accent");
             footer.Children.Add(warning);
             var actions=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
             footer.Children.Add(actions);
-            cancel=Add("Отмена",owner.Dismiss,actions);
-            primary=Add("Продолжить",()=>Run(Continue),actions,true);
+            cancel=Add(Ui.T("Отмена", "Cancel"),owner.Dismiss,actions);
+            primary=Add(Ui.T("Продолжить", "Continue"),()=>Run(Continue),actions,true);
             rules=Previous?.List;
             if (rules!=null) selectedMode=rules.Rules.SequenceEqual(Routes.All.Rules) ? 0 :
                 rules.Name==Routes.BuiltIn.Name && rules.Rules.SequenceEqual(Routes.BuiltIn.Rules) ? 1 : 2;
@@ -115,7 +116,7 @@ public partial class MainWindow
             last=first=null;
             scroll.ScrollToTop();
             primary.Visibility=Visibility.Collapsed;
-            cancel.Content="Закрыть";
+            cancel.Content=Ui.T("Закрыть", "Close");
             Text(title,22);
         }
 
@@ -123,39 +124,39 @@ public partial class MainWindow
         {
             preview=null;
             footer.Children[0].Visibility=Visibility.Visible;
-            Reset(rulesOnly ? "Обновить маршруты" : "Загрузить конфигурацию");
+            Reset(rulesOnly ? Ui.T("Обновить маршруты", "Update routes") : Ui.T("Загрузить конфигурацию", "Import configuration"));
             if (rulesOnly && Previous==null)
             {
-                Text("Сначала загрузите конфигурацию для политики «По умолчанию». Старые привязки доступны в истории.");
+                Text(Ui.T("Сначала загрузите конфигурацию для политики «По умолчанию». Старые привязки доступны в истории.", "Import a configuration for the Default policy first. Previous assignments are available in history."));
                 return;
             }
             if (!rulesOnly)
             {
-                first=Add("Выбрать конфиг",()=>Pick(true));
-                Text(configPath==null ? "Файл задаёт подключение к туннелю" : Path.GetFileName(configPath)+"  ·  Файл задаёт подключение к туннелю");
+                first=Add(Ui.T("Выбрать конфиг", "Choose config"),()=>Pick(true));
+                Text(configPath==null ? Ui.T("Файл задаёт подключение к туннелю", "This file defines the tunnel connection") : Path.GetFileName(configPath)+Ui.T("  ·  Файл задаёт подключение к туннелю", "  ·  This file defines the tunnel connection"));
             }
-            Text("Выбрать маршрутизацию",18);
-            Text("Список определяет, какой трафик пойдёт через туннель");
+            Text(Ui.T("Выбрать маршрутизацию", "Choose routing"),18);
+            Text(Ui.T("Список определяет, какой трафик пойдёт через туннель", "The list determines which traffic uses the tunnel"));
             var row=new WrapPanel();
             page.Children.Add(row);
-            string[] modes=["Весь IPv4","Авторский список","Свой список…"];
-            string[] hints=["Через туннель пойдёт весь IPv4-трафик этой политики.",
-                "Через туннель пойдут только адреса и домены из встроенного списка.",
-                "Выберите текстовый файл. Укажите по одному IP-адресу, подсети или домену в строке."];
+            string[] modes=[Ui.T("Весь IPv4", "All IPv4"),Ui.T("Авторский список", "Built-in list"),Ui.T("Свой список…", "Custom list…")];
+            string[] hints=[Ui.T("Через туннель пойдёт весь IPv4-трафик этой политики.", "All IPv4 traffic under this policy will use the tunnel."),
+                Ui.T("Через туннель пойдут только адреса и домены из встроенного списка.", "Only addresses and domains on the built-in list will use the tunnel."),
+                Ui.T("Выберите текстовый файл. Укажите по одному IP-адресу, подсети или домену в строке.", "Choose a text file with one IP address, subnet or domain per line.")];
             for(int i=0;i<modes.Length;i++)
             {
                 int index=i;
-                var button=Add(modes[i],()=>Choose(index),row,i==selectedMode);
+                var button=Add((i==selectedMode ? "✓  " : "")+modes[i],()=>Choose(index),row,i==selectedMode);
                 button.ToolTip=hints[i];
                 first??=button;
                 if (i==selectedMode) last=button;
             }
             if (selectedMode>=0) Text(hints[selectedMode]);
-            else Text("Весь IPv4 — весь IPv4-трафик политики. Авторский список — только встроенные адреса и домены. Свой список — по одному IP, подсети или домену в строке.");
+            else Text(Ui.T("Выберите режим, чтобы увидеть подробности.", "Select a mode to see details."));
             if (selectedMode==2) Text(listPath!=null ? Path.GetFileName(listPath) : rules?.Name ?? "");
             page.Children.Add(feedback);
-            cancel.Content="Отмена";
-            primary.Content="Продолжить";
+            cancel.Content=Ui.T("Отмена", "Cancel");
+            primary.Content=Ui.T("Продолжить", "Continue");
             primary.Visibility=Visibility.Visible;
             RestoreFocus();
         }
@@ -173,7 +174,7 @@ public partial class MainWindow
 
         void Pick(bool config)
         {
-            var dialog=new OpenFileDialog { Filter=config ? "WireGuard|*.conf" : "Маршруты|*.txt;*.list;*.cidr|Все файлы|*.*" };
+            var dialog=new OpenFileDialog { Filter=config ? "WireGuard|*.conf" : Ui.T("Маршруты|*.txt;*.list;*.cidr|Все файлы|*.*", "Routes|*.txt;*.list;*.cidr|All files|*.*") };
             if (dialog.ShowDialog(owner)!=true) return;
             if (config) { file=null; configPath=dialog.FileName; }
             else { selectedMode=2; rules=null; listPath=dialog.FileName; }
@@ -192,12 +193,12 @@ public partial class MainWindow
             catch(Exception ex)
             {
                 if (showingHistory)
-                    Finish("Возврат не подтверждён. Проверьте доступ к роутеру и предыдущие правила.");
+                    Finish(Ui.T("Возврат не подтверждён. Проверьте доступ к роутеру и предыдущие правила.", "Restore unconfirmed. Check router access and previous rules."));
                 else if (history.Entries.LastOrDefault()?.Result==KeeneticClients.TunnelHistory.Pending)
-                    Finish("Результат не подтверждён. Проверьте доступ к роутеру и историю.");
+                    Finish(Ui.T("Результат не подтверждён. Проверьте доступ к роутеру и историю.", "Result unconfirmed. Check router access and history."));
                 else
                 {
-                    feedback.Text=ex is InvalidDataException ? ex.Message : "Проверьте доступ к файлам, роутеру и истории.";
+                    feedback.Text=ex is InvalidDataException ? ex.Message : Ui.T("Проверьте доступ к файлам, роутеру и истории.", "Check access to files, router and history.");
                     Edit();
                     last=primary;
                     scroll.ScrollToEnd();
@@ -211,25 +212,25 @@ public partial class MainWindow
             var accepted=preview;
             if (accepted==null)
             {
-                if (!rulesOnly) file=TunnelFile.Load(configPath ?? throw new InvalidDataException("Выберите файл .conf."));
+                if (!rulesOnly) file=TunnelFile.Load(configPath ?? throw new InvalidDataException(Ui.T("Выберите файл .conf.", "Choose a .conf file.")));
                 if (listPath!=null)
                 {
                     rules=null;
                     rules=Routes.Load(listPath);
                 }
-                if (rules==null) throw new InvalidDataException("Выберите маршрутизацию.");
+                if (rules==null) throw new InvalidDataException(Ui.T("Выберите маршрутизацию.", "Select a routing mode."));
                 rules.Validate(file?.Allowed ?? Previous!.Allowed);
             }
-            Reset("Проверяю Keenetic…");
+            Reset(Ui.T("Проверяю Keenetic…", "Checking Keenetic…"));
             var result=await owner.api.InspectTunnel(file,rules!,Previous,name);
             if (result.Plan is not { } plan)
             {
                 feedback.Text=string.Join("\n",result.Results.Where(s=>!s.StartsWith("✓")));
                 Edit();
-                Text("Проверьте компоненты и версию в панели. После возможной перезагрузки нажмите «Продолжить».");
-                last=Add("Открыть панель Keenetic",()=> {
+                Text(Ui.T("Проверьте компоненты и версию в панели. После возможной перезагрузки нажмите «Продолжить».", "Check components and firmware in the dashboard. After any restart, click Continue."));
+                last=Add(Ui.T("Открыть панель Keenetic", "Open Keenetic dashboard"),()=> {
                     try { Process.Start(new ProcessStartInfo(owner.router.AbsoluteUri){UseShellExecute=true}); }
-                    catch { Text("Не удалось открыть браузер."); }
+                    catch { Text(Ui.T("Не удалось открыть браузер.", "Unable to open browser.")); }
                 });
                 scroll.ScrollToEnd();
                 return;
@@ -237,25 +238,25 @@ public partial class MainWindow
             if (accepted==null || accepted.Next.Interface!=plan.Next.Interface)
             {
                 preview=plan;
-                Reset("Проверьте изменения");
-                Text((configPath==null ? "Текущее подключение" : Path.GetFileName(configPath))+"  ·  "+plan.Next.Interface);
-                Text((selectedMode switch { 0=>"Весь IPv4",1=>"Авторский список",_=>"Свой список" })+
-                    "  ·  "+plan.Next.List.Name+"  ·  "+plan.Next.List.Version);
-                Text("Меняются маршруты политики «По умолчанию». Назначения устройств сохраняются.");
+                Reset(Ui.T("Проверьте изменения", "Review changes"));
+                Text((configPath==null ? Ui.T("Текущее подключение", "Current connection") : Path.GetFileName(configPath))+"  ·  "+plan.Next.Interface);
+                Text((selectedMode switch { 0=>Ui.T("Весь IPv4", "All IPv4"),1=>Ui.T("Авторский список", "Built-in list"),_=>Ui.T("Свой список", "Custom list") })+
+                    "  ·  "+Ui.RouteLabel(plan.Next.List.Name,plan.Next.List.Version)+"  ·  "+plan.Next.List.Version);
+                Text(Ui.T("Меняются маршруты политики «По умолчанию». Назначения устройств сохраняются.", "Default policy routes will change. Device assignments will stay the same."));
                 Text(string.Join("\n",result.Results.Take(2)));
-                if (plan.Next.List.Domains) Text("Для доменных правил клиенты должны использовать DNS роутера.");
-                if (owner.router.Scheme=="http" && file!=null) Text("При HTTP ключи передаются без шифрования.");
-                first=Add("Назад",Edit);
+                if (plan.Next.List.Domains) Text(Ui.T("Для доменных правил клиенты должны использовать DNS роутера.", "Domain rules require clients to use the router for DNS."));
+                if (owner.router.Scheme=="http" && file!=null) Text(Ui.T("При HTTP ключи передаются без шифрования.", "HTTP transmits keys without encryption."));
+                first=Add(Ui.T("Назад", "Back"),Edit);
 
                 string[] before=Previous?.List.Rules ?? [];
                 Text(string.Join("\n",plan.Next.List.Rules.Except(before).Select(x=>"+ "+x)
-                    .Concat(before.Except(plan.Next.List.Rules).Select(x=>"− "+x)).DefaultIfEmpty("Правила без изменений")));
-                cancel.Content="Отмена";
-                primary.Content="Применить";
+                    .Concat(before.Except(plan.Next.List.Rules).Select(x=>"− "+x)).DefaultIfEmpty(Ui.T("Правила без изменений", "Rules unchanged"))));
+                cancel.Content=Ui.T("Отмена", "Cancel");
+                primary.Content=Ui.T("Применить", "Apply");
                 primary.Visibility=Visibility.Visible;
                 return;
             }
-            Reset("Применяю изменения…");
+            Reset(Ui.T("Применяю изменения…", "Applying changes…"));
             Finish(await owner.api.ApplyTunnel(history,plan,file));
         }
 
@@ -264,28 +265,28 @@ public partial class MainWindow
             dirty=false;
             file=null;
             owner.updated=-60000;
-            Reset("Результат");
+            Reset(Ui.T("Результат", "Result"));
             Text(status);
-            first=Add("История",History);
+            first=Add(Ui.T("История", "History"),History);
         }
         void History()
         {
             showingHistory=true;
-            Reset("История подключений");
+            Reset(Ui.T("История подключений", "Connection history"));
             footer.Children[0].Visibility=Visibility.Collapsed;
-            if (history.Entries.Count==0) Text("Сохранённых операций пока нет.");
+            if (history.Entries.Count==0) Text(Ui.T("Сохранённых операций пока нет.", "No saved operations yet."));
             foreach (var entry in history.Entries.AsEnumerable().Reverse())
             {
-                Text($"{entry.When.LocalDateTime:g} · {entry.Next.Interface} · {(entry.DefaultScope ? "По умолчанию" : entry.Next.Policy)}",18);
-                Text($"{entry.Next.List.Name} · {entry.Next.List.Version} · {entry.Result}");
+                Text($"{entry.When.LocalDateTime.ToString("g",Ui.Culture)} · {entry.Next.Interface} · {(entry.DefaultScope ? Ui.T("По умолчанию", "Default") : entry.Next.Policy)}",18);
+                Text($"{Ui.RouteLabel(entry.Next.List.Name,entry.Next.List.Version)} · {entry.Next.List.Version} · {Ui.History(entry.Result)}");
                 if (entry!=history.Entries.Last() || entry.Result is not (KeeneticClients.TunnelHistory.Applied or KeeneticClients.TunnelHistory.Pending)) continue;
                 if (!entry.DefaultScope)
-                    Text(string.Join("\n",entry.Before.Select(p=>$"{p.Key} → {(p.Value=="" ? "По умолчанию" : p.Value)}")));
-                first=Add(entry.DefaultScope ? "Вернуть прежние маршруты" : "Вернуть прежние привязки",()=> {
-                    if (!Confirm(entry.DefaultScope ? Warning+". Вернуть прежние маршруты?" : "Восстановить указанные привязки устройств?")) return;
+                    Text(string.Join("\n",entry.Before.Select(p=>$"{p.Key} → {(p.Value=="" ? Ui.T("По умолчанию", "Default") : p.Value)}")));
+                first=Add(entry.DefaultScope ? Ui.T("Вернуть прежние маршруты", "Restore previous routes") : Ui.T("Вернуть прежние привязки", "Restore previous assignments"),()=> {
+                    if (!Confirm(entry.DefaultScope ? Warning+Ui.T(". Вернуть прежние маршруты?", ". Restore previous routes?") : Ui.T("Восстановить указанные привязки устройств?", "Restore these device assignments?"))) return;
                     Run(async ()=> {
                         await owner.api.RestoreBindings(history,entry);
-                        Finish(entry.DefaultScope ? "Маршруты восстановлены." : "Привязки восстановлены.");
+                        Finish(entry.DefaultScope ? Ui.T("Маршруты восстановлены.", "Routes restored.") : Ui.T("Привязки восстановлены.", "Assignments restored."));
                     });
                 });
             }

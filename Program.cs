@@ -17,8 +17,10 @@ internal static partial class Program
     public static void Main(string[] args)
     {
         // Замена EXE и удаление работают отдельным процессом до проверки единственного экземпляра.
+        Ui.SetCulture(Ui.English);
         if (Maintenance.Handle(args)) return;
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        Glass.Initialize();
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("Presentation/Inputs.xaml", UriKind.Relative) });
         bool automatic = args.Contains("--startup");
         app.Startup += (_, _) =>

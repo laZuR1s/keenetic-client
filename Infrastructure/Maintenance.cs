@@ -15,17 +15,17 @@ internal static class Maintenance
             if (args[0] == "--replace")
             {
                 string warning = Deployment.Replace(args,false,() => File.OpenRead(Environment.ProcessPath!));
-                if (warning.Length != 0) MessageBox.Show(warning,"Автозапуск");
+                if (warning.Length != 0) MessageBox.Show(warning,Ui.T("Автозапуск", "Startup"));
             }
             else if (args[0] == "--uninstall" && Deployment.Installed)
             {
                 if (EventWaitHandle.TryOpenExisting(@"Local\keenetic-client.show-window", out var active))
                 {
                     active.Dispose();
-                    throw new IOException("Закройте клиент через меню трея перед удалением.");
+                    throw new IOException(Ui.T("Закройте клиент через меню трея перед удалением.", "Exit the client from the tray before uninstalling."));
                 }
-                if (MessageBox.Show("Удалить keenetic-client? Локальный профиль и настройки сохранятся.",
-                        "Удаление",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return true;
+                if (MessageBox.Show(Ui.T("Удалить keenetic-client? Локальный профиль и настройки сохранятся.", "Uninstall keenetic-client? Your local profile and preferences will be kept."),
+                        Ui.T("Удаление", "Uninstall"),MessageBoxButton.YesNo) != MessageBoxResult.Yes) return true;
                 string folder = Path.Combine(Deployment.TempRoot, Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(folder);
                 var copy = Path.Combine(folder,Deployment.Client);
@@ -34,7 +34,7 @@ internal static class Maintenance
                 using var ready = new EventWaitHandle(false,EventResetMode.ManualReset,@"Local\kc-remove-"+token);
                 using var worker = Process.Start(new ProcessStartInfo(copy) { UseShellExecute = false,
                     ArgumentList = { "--remove-installed", Environment.ProcessId.ToString(), token } });
-                if (!ready.WaitOne(20000)) throw new IOException("Не удалось начать удаление.");
+                if (!ready.WaitOne(20000)) throw new IOException(Ui.T("Не удалось начать удаление.", "Could not start uninstall."));
             }
             else if (args[0] == "--remove-installed" && Deployment.InstalledPath is { } target)
             {
@@ -42,7 +42,7 @@ internal static class Maintenance
                 if (!Deployment.Same(target,old.MainModule?.FileName) || !Guid.TryParseExact(args[2],"N",out _)) return true;
                 using var ready = EventWaitHandle.OpenExisting(@"Local\kc-remove-"+args[2]);
                 ready.Set();
-                if (!old.WaitForExit(10000)) throw new IOException("Клиент ещё работает.");
+                if (!old.WaitForExit(10000)) throw new IOException(Ui.T("Клиент ещё работает.", "The client is still running."));
                 Deployment.Inspect(target);
                 var startup = StartupSettings.Read();
                 File.Delete(target);
@@ -57,7 +57,7 @@ internal static class Maintenance
                 Registry.CurrentUser.DeleteSubKey(Deployment.Registration,false);
             }
         }
-        catch(Exception ex) { MessageBox.Show(ex.Message + "\nПовторите попытку после устранения ошибки.","keenetic-client"); }
+        catch(Exception ex) { MessageBox.Show(ex.Message + Ui.T("\nПовторите попытку после устранения ошибки.", "\nResolve the issue and try again."),"keenetic-client"); }
         return true;
     }
 }

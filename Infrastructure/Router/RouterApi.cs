@@ -25,7 +25,7 @@ internal sealed partial class RouterApi : IDisposable
     {
         canRecover = false;
         if (recovery is { IsCompleted: false }) return recovery;
-        if (rejected || disposed) throw new HttpRequestException("Требуется вход.", null, HttpStatusCode.Unauthorized);
+        if (rejected || disposed) throw new HttpRequestException(Ui.T("Требуется вход.", "Sign-in required."), null, HttpStatusCode.Unauthorized);
         return recovery = Authenticate();
     }
 
@@ -49,7 +49,7 @@ internal sealed partial class RouterApi : IDisposable
     {
         var router = http.BaseAddress!;
         if (disposed || SavedLogin() is not { } profile || profile.Router != router)
-            throw new HttpRequestException("Войдите в Keenetic.", null, HttpStatusCode.Unauthorized);
+            throw new HttpRequestException(Ui.T("Войдите в Keenetic.", "Sign in to Keenetic."), null, HttpStatusCode.Unauthorized);
         foreach (Cookie cookie in session.GetAllCookies()) cookie.Expired = true;
         await SignIn(profile.Login, profile.Password);
         if (!disposed) SessionCache.Save(router, session);
@@ -102,7 +102,7 @@ internal sealed partial class RouterApi : IDisposable
         if (challenge.StatusCode != HttpStatusCode.Unauthorized ||
             !challenge.Headers.TryGetValues("X-NDM-Realm", out var realms) ||
             !challenge.Headers.TryGetValues("X-NDM-Challenge", out var challenges))
-            throw new InvalidOperationException("По этому адресу не получен запрос авторизации Keenetic. Проверьте адрес и протокол.");
+            throw new InvalidOperationException(Ui.T("По этому адресу не получен запрос авторизации Keenetic. Проверьте адрес и протокол.", "No Keenetic authentication challenge. Check the address and protocol."));
 
         static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
         var secret = System.Text.Encoding.UTF8.GetBytes($"{login}:{realms.Single()}:{password}");
@@ -113,7 +113,7 @@ internal sealed partial class RouterApi : IDisposable
             System.Text.Encoding.UTF8.GetBytes(challenges.Single() + digest)));
         using var result = await http.PostAsJsonAsync("/auth", new { login, password = proof });
         if (result.StatusCode == HttpStatusCode.Unauthorized)
-            throw new HttpRequestException("Keenetic отклонил вход. Проверьте логин и пароль.", null, HttpStatusCode.Unauthorized);
+            throw new HttpRequestException(Ui.T("Keenetic отклонил вход. Проверьте логин и пароль.", "Keenetic rejected sign-in. Check your username and password."), null, HttpStatusCode.Unauthorized);
         result.EnsureSuccessStatusCode();
         await Policies();
     }
@@ -122,7 +122,7 @@ internal sealed partial class RouterApi : IDisposable
     {
         using var response = data == null ? await http.GetAsync(path) : await http.PostAsJsonAsync(path, data);
         response.EnsureSuccessStatusCode();
-        var json = JsonNode.Parse(await response.Content.ReadAsStringAsync()) ?? throw new JsonException("Пустой ответ Keenetic.");
+        var json = JsonNode.Parse(await response.Content.ReadAsStringAsync()) ?? throw new JsonException(Ui.T("Пустой ответ Keenetic.", "Empty response from Keenetic."));
         CheckStatus(json);
         return json;
     }
@@ -132,7 +132,7 @@ internal sealed partial class RouterApi : IDisposable
         if (node is JsonObject obj)
         {
             if (obj["status"] is JsonValue value && value.ToString() == "error")
-                throw new InvalidOperationException(obj["message"]?.ToString() ?? "Keenetic отклонил команду.");
+                throw new InvalidOperationException(obj["message"]?.ToString() ?? Ui.T("Keenetic отклонил команду.", "Keenetic rejected the command."));
             foreach (var child in obj) CheckStatus(child.Value);
         }
         else if (node is JsonArray list)
@@ -141,7 +141,7 @@ internal sealed partial class RouterApi : IDisposable
 
     public async Task<List<Policy>> Policies()
     {
-        var result = new List<Policy> { new("", "По умолчанию") };
+        var result = new List<Policy> { new("", Ui.T("По умолчанию", "Default")) };
         foreach (var (id, item) in (await Request("/rci/show/ip/policy")).AsObject())
             result.Add(new(id, item?["description"]?.ToString() ?? id));
         return result;
@@ -149,7 +149,7 @@ internal sealed partial class RouterApi : IDisposable
 
     public async Task<List<Device>> Devices(List<Policy> policies)
     {
-        var hosts = (await Request("/rci/show/ip/hotspot"))["host"]?.AsArray() ?? throw new JsonException("Список клиентов недоступен.");
+        var hosts = (await Request("/rci/show/ip/hotspot"))["host"]?.AsArray() ?? throw new JsonException(Ui.T("Список клиентов недоступен.", "Client list unavailable."));
         var devices = new List<Device>();
         foreach (var host in hosts.OfType<JsonObject>())
         {
@@ -176,7 +176,7 @@ internal sealed partial class RouterApi : IDisposable
     public async Task Apply(Device device, Policy policy, List<Policy> policies)
     {
         if (!policies.Any(p => p.Id == policy.Id))
-            throw new InvalidOperationException("Политика недоступна. Повторите выбор.");
+            throw new InvalidOperationException(Ui.T("Политика недоступна. Повторите выбор.", "Policy unavailable. Select again."));
         var sent = false;
         var confirmed = false;
         Exception? lostReply = null;
@@ -187,7 +187,7 @@ internal sealed partial class RouterApi : IDisposable
                 var state = await ReadState();
                 var current = state.Devices.SingleOrDefault(x => string.Equals(x.Mac, device.Mac, StringComparison.OrdinalIgnoreCase));
                 if (current?.Registered != true || !state.Policies.Any(p => p.Id == policy.Id))
-                    throw new InvalidOperationException("Устройство или политика недоступны. Повторите выбор.");
+                    throw new InvalidOperationException(Ui.T("Устройство или политика недоступны. Повторите выбор.", "Device or policy unavailable. Select again."));
                 if (sent && current.PolicyId == policy.Id)
                 {
                     confirmed = true;
@@ -205,16 +205,16 @@ internal sealed partial class RouterApi : IDisposable
                 }
                 confirmed = false;
                 if (current.PolicyId != device.PolicyId)
-                    throw new InvalidOperationException($"Назначение изменилось. Сейчас «{current.PolicyName}». Повторите выбор.");
+                    throw new InvalidOperationException((Ui.English ? $"Policy changed to “{current.PolicyName}”. Select again." : $"Назначение изменилось. Сейчас «{current.PolicyName}». Повторите выбор."));
                 if (sent && lostReply is not HttpRequestException { StatusCode: HttpStatusCode.Unauthorized })
                 {
                     var reason = lostReply switch
                     {
-                        OperationCanceledException => "Истекло время ожидания.",
-                        HttpRequestException => "Связь с роутером прервалась.",
-                        _ => "Изменение не подтверждено."
+                        OperationCanceledException => Ui.T("Истекло время ожидания.", "Request timed out."),
+                        HttpRequestException => Ui.T("Связь с роутером прервалась.", "Router connection lost."),
+                        _ => Ui.T("Изменение не подтверждено.", "Change unconfirmed.")
                     };
-                    throw new InvalidOperationException($"Сейчас «{current.PolicyName}». {reason} Повторите выбор.");
+                    throw new InvalidOperationException((Ui.English ? $"Current policy: “{current.PolicyName}”. {reason} Select again." : $"Сейчас «{current.PolicyName}». {reason} Повторите выбор."));
                 }
 
                 sent = true;
@@ -237,11 +237,11 @@ internal sealed partial class RouterApi : IDisposable
         }
         catch (Exception e) when (confirmed)
         {
-            throw new InvalidOperationException("Политика применена, сохранение после перезапуска не подтверждено.", e);
+            throw new InvalidOperationException(Ui.T("Политика применена, сохранение после перезапуска не подтверждено.", "Policy applied. Persistence after restart is unconfirmed."), e);
         }
         catch (Exception e) when (sent && e is HttpRequestException or TaskCanceledException or JsonException)
         {
-            throw new InvalidOperationException("Результат назначения не подтверждён.", e);
+            throw new InvalidOperationException(Ui.T("Результат назначения не подтверждён.", "Assignment unconfirmed."), e);
         }
     }
 

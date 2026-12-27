@@ -49,7 +49,7 @@ internal static class WindowAppearance
         window.StateChanged += (_,_) => frame.Padding = new Thickness(window.WindowState == WindowState.Maximized ? 7 : 0);
         var root = new Grid { Children = { frame } };
         window.Content = root;
-        if (Effects) Glass.Apply(window,root,caption);
+        Glass.Apply(window,root,caption);
         window.Closing += (_,_) =>
         {
             if (window.Owner != null || window is not (LoginWindow or MainWindow) || !window.IsVisible) return;
@@ -62,9 +62,12 @@ internal static class WindowAppearance
     internal static bool? Modal(Window owner, Window dialog)
     {
         var grid = (Grid)owner.Content;
-        var veil = new Border { Background = new SolidColorBrush(Color.FromArgb(166,10,10,14)) };
+        var veil = new Border();
+        veil.SetResourceReference(Border.BackgroundProperty,"Glass.Shade");
+        var frame = (Border)grid.Children[^1];
+        if (Glass.Enabled) frame.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 10 };
         grid.Children.Add(veil);
         try { return dialog.ShowDialog(); }
-        finally { grid.Children.Remove(veil); }
+        finally { grid.Children.Remove(veil); frame.Effect=null; }
     }
 }

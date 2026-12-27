@@ -34,12 +34,13 @@ public partial class MainWindow : Window
         this.router = router;
         try { primaryMac = PrimaryDevice.Read(router); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
-        { MessageBox.Show(ex.Message, "Основное устройство"); }
+        { MessageBox.Show(ex.Message, Ui.T("Основное устройство", "Primary device")); }
         Navigate(ClientsTab, new RoutedEventArgs());
         trySavedLogin = retrySavedLoginOnUnauthorized;
         api = Connect(cookies);
         RouterName.Text = router.Authority;
         LoadSettings();
+        InitializeAppearance();
         Loaded += InitialRefresh;
         InitializeTray();
         InitializeTraffic();
@@ -69,8 +70,8 @@ public partial class MainWindow : Window
         client.Recovering += active =>
         {
             if (lifetime.IsCancellationRequested || client != api) return;
-            if (active) Status.Text = "Обновляю данные…";
-            else if (Status.Text == "Обновляю данные…") Status.Text = "";
+            if (active) Status.Text = Ui.T("Обновляю данные…", "Refreshing…");
+            else if (Status.Text == Ui.T("Обновляю данные…", "Refreshing…")) Status.Text = "";
         };
         return client;
     }
@@ -114,7 +115,7 @@ public partial class MainWindow : Window
         Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = false;
         try
         {
-            Status.Text = "Получаю данные с роутера…";
+            Status.Text = Ui.T("Получаю данные с роутера…", "Loading router data…");
             if (!applyingPolicy) api.BeginAction(trySavedLogin && !LoggedOut);
             trySavedLogin = true;
             (policies, devices) = await api.ReadState();
@@ -122,8 +123,8 @@ public partial class MainWindow : Window
             updated = Environment.TickCount64;
             stateFresh = true;
             Rows.ItemsSource = devices;
-            Empty.Text = devices.Count == 0 ? "Роутер вернул пустой список клиентов." : "";
-            CountLabel.Text = $"В сети: {devices.Count(d => d.Active)}   ·   Всего: {devices.Count}";
+            Empty.Text = devices.Count == 0 ? Ui.T("Роутер вернул пустой список клиентов.", "The router returned an empty client list.") : "";
+            CountLabel.Text = (Ui.English ? $"Online: {devices.Count(d => d.Active)}   ·   Total: {devices.Count}" : $"В сети: {devices.Count(d => d.Active)}   ·   Всего: {devices.Count}");
             Status.Text = "";
             needsLogin = false;
             Rows.IsEnabled = true;
@@ -141,7 +142,7 @@ public partial class MainWindow : Window
                 Rows.ItemsSource = null;
             }
             Rows.IsEnabled = devices.Count > 0;
-            Empty.Text = devices.Count > 0 ? "" : needsLogin ? "Войдите в Keenetic, чтобы увидеть устройства." : "Не удалось получить клиентов.";
+            Empty.Text = devices.Count > 0 ? "" : needsLogin ? Ui.T("Войдите в Keenetic, чтобы увидеть устройства.", "Sign in to Keenetic to see your devices.") : Ui.T("Не удалось получить клиентов.", "Could not load clients.");
             Status.Text = Explain(ex);
         }
         finally
@@ -149,7 +150,7 @@ public partial class MainWindow : Window
             refreshing = false;
             busy = false;
             UpdateProfile();
-            Action.Content = needsLogin ? "Войти в Keenetic" : "Обновить";
+            Action.Content = needsLogin ? Ui.T("Войти в Keenetic", "Sign in to Keenetic") : Ui.T("Обновить", "Refresh");
             Logout.IsEnabled = Action.IsEnabled = true;
         }
     }
@@ -182,7 +183,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            Status.Text = $"Не удалось полностью очистить сохранённый вход. {ex.Message}";
+            Status.Text = (Ui.English ? $"Could not remove all saved credentials. {ex.Message}" : $"Не удалось полностью очистить сохранённый вход. {ex.Message}");
         }
     }
 
@@ -193,11 +194,11 @@ public partial class MainWindow : Window
         BlockPage();
         Navigation.IsEnabled = false;
         DeviceName.Text = d.Name;
-        DeviceInfo.Text = string.Join("   ·   ", new[] { d.Active ? "В сети" : "Не в сети", d.Ip, d.Mac }.Where(s => s.Length > 0));
+        DeviceInfo.Text = string.Join("   ·   ", new[] { d.Active ? Ui.T("В сети", "Online") : Ui.T("Не в сети", "Offline"), d.Ip, d.Mac }.Where(s => s.Length > 0));
         Choices.ItemsSource = policies;
         Choices.SelectedItem = policies.Find(x => x.Id == d.PolicyId);
         Choices.IsEnabled = d.Registered;
-        CardMessage.Text = d.Registered ? "" : "Для смены политики зарегистрируйте устройство в Keenetic.";
+        CardMessage.Text = d.Registered ? "" : Ui.T("Для смены политики зарегистрируйте устройство в Keenetic.", "Register this device in Keenetic to change its policy.");
         Overlay.Visibility = Visibility.Visible;
         Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = false;
         UpdateApply();
@@ -240,7 +241,7 @@ public partial class MainWindow : Window
     {
         bool expand = FutureActions.Visibility != Visibility.Visible;
         FutureActions.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
-        FutureToggle.Content = (expand ? "⌄" : "›") + "  В будущих версиях";
+        FutureToggle.Content = (expand ? "⌄" : "›") + Ui.T("  В будущих версиях", "  Coming soon");
     }
 
     private void OpenAbout(object sender, RoutedEventArgs e)
@@ -249,7 +250,7 @@ public partial class MainWindow : Window
         AboutPage.Visibility = Visibility.Visible;
 
         AboutIcon.Source ??= LargestIcon();
-        AppVersion.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)}";
+        AppVersion.Text = (Ui.English ? $"Version {UpdateCheck.Format(UpdateCheck.Current)}" : $"Версия {UpdateCheck.Format(UpdateCheck.Current)}");
     }
 
     private void BackToSettings(object sender, RoutedEventArgs e) => Navigate(SettingsTab, e);
@@ -265,8 +266,8 @@ public partial class MainWindow : Window
     {
         var primary = Primary;
         TrackPrimary();
-        PrimaryName.Text = primary?.Name ?? (primaryMac == null ? "Выберите основное устройство" : "Основное устройство недоступно");
-        PrimaryInfo.Text = primary == null ? "" : $"{(primary.Active ? "В сети" : "Не в сети")}   ·   {primary.PolicyName}";
+        PrimaryName.Text = primary?.Name ?? (primaryMac == null ? Ui.T("Выберите основное устройство", "Select a primary device") : Ui.T("Основное устройство недоступно", "Primary device unavailable"));
+        PrimaryInfo.Text = primary == null ? "" : $"{(primary.Active ? Ui.T("В сети", "Online") : Ui.T("Не в сети", "Offline"))}   ·   {primary.PolicyName}";
         ProfilePolicies.Children.Clear();
         if (primary == null) return;
         foreach (var policy in policies)
@@ -301,7 +302,7 @@ public partial class MainWindow : Window
             UpdateProfile();
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
-        { Status.Text = $"Не удалось сохранить выбор. {ex.Message}"; }
+        { Status.Text = (Ui.English ? $"Could not save selection. {ex.Message}" : $"Не удалось сохранить выбор. {ex.Message}"); }
     }
 
     private void MakePrimaryClick(object sender, RoutedEventArgs e)
@@ -326,7 +327,7 @@ public partial class MainWindow : Window
     {
         previousFocus = Keyboard.FocusedElement;
         // Размываем только страницу под диалогом, чтобы текст и иконки оставались резкими.
-        if (WindowAppearance.Effects) Body.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 12 };
+        if (Glass.Enabled) Body.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 12 };
         Body.IsEnabled = HeaderActions.IsEnabled = false;
     }
 
@@ -368,7 +369,7 @@ public partial class MainWindow : Window
         if (Layer.IsVisible) CloseLayer();
         else if (selected != null)
         {
-            if (Apply.IsEnabled && MessageBox.Show(this,"Отменить выбор политики?",Title,MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            if (Apply.IsEnabled && MessageBox.Show(this,Ui.T("Отменить выбор политики?", "Discard the selected policy?"),Title,MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             HideCard();
         }
     }
@@ -401,10 +402,10 @@ public partial class MainWindow : Window
         var http = e as HttpRequestException ?? e.InnerException as HttpRequestException;
         var detail = http?.StatusCode switch
         {
-            HttpStatusCode.Unauthorized => "Требуется вход в Keenetic. Проверьте логин и пароль.",
-            HttpStatusCode.Forbidden => "Недостаточно прав на роутере.",
-            _ when e is OperationCanceledException || e.InnerException is OperationCanceledException => "Истекло время ожидания. Повторите попытку.",
-            _ when http != null => "Роутер недоступен. Повторите попытку.",
+            HttpStatusCode.Unauthorized => Ui.T("Требуется вход в Keenetic. Проверьте логин и пароль.", "Sign in to Keenetic. Check your username and password."),
+            HttpStatusCode.Forbidden => Ui.T("Недостаточно прав на роутере.", "Insufficient router permissions."),
+            _ when e is OperationCanceledException || e.InnerException is OperationCanceledException => Ui.T("Истекло время ожидания. Повторите попытку.", "Request timed out. Try again."),
+            _ when http != null => Ui.T("Роутер недоступен. Повторите попытку.", "Router unavailable. Try again."),
             _ => cause.Message
         };
         return e is InvalidOperationException && e.InnerException != null ? $"{e.Message} {detail}" : detail;
@@ -417,7 +418,7 @@ public partial class MainWindow : Window
         applyingPolicy = true;
         IsEnabled = false;
         Apply.IsEnabled = Cancel.IsEnabled = Choices.IsEnabled = false;
-        CardMessage.Text = "Сохраняю политику…";
+        CardMessage.Text = Ui.T("Сохраняю политику…", "Saving policy…");
         string message;
         bool saved = false;
         try
@@ -425,7 +426,7 @@ public partial class MainWindow : Window
             api.BeginAction(!LoggedOut);
             await api.Apply(device, policy, policies);
             saved = true;
-            message = $"{device.Name} — {policy.Name}. Изменение сохранено.";
+            message = (Ui.English ? $"{device.Name} — {policy.Name}. Changes saved." : $"{device.Name} — {policy.Name}. Изменение сохранено.");
         }
         catch (Exception ex)
         {
@@ -436,10 +437,10 @@ public partial class MainWindow : Window
         if (loginRequested) api.BeginAction(false);
         if (selected != null) HideCard();
         await Refresh();
-        if (!stateFresh && !needsLogin) message += " Список не обновлён.";
+        if (!stateFresh && !needsLogin) message += Ui.T(" Список не обновлён.", " List could not be refreshed.");
         if (saved && stateFresh && devices.Find(d => d.Mac == device.Mac) is { } actual && actual.PolicyId != policy.Id)
-            message = $"Назначение снова изменилось. Сейчас «{actual.PolicyName}». Повторите выбор.";
-        if (needsLogin && !loginRequested) message += " Войдите в Keenetic для обновления списка.";
+            message = (Ui.English ? $"Policy changed again to “{actual.PolicyName}”. Select again." : $"Назначение снова изменилось. Сейчас «{actual.PolicyName}». Повторите выбор.");
+        if (needsLogin && !loginRequested) message += Ui.T(" Войдите в Keenetic для обновления списка.", " Sign in to Keenetic to refresh the list.");
         Status.Text = message;
         applyingPolicy = false;
         IsEnabled = true;

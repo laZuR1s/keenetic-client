@@ -27,7 +27,7 @@ internal static class Deployment
     {
         var meta = FileVersionInfo.GetVersionInfo(file);
         if (meta.OriginalFilename != (setup ? "keenetic-client-setup.dll" : "keenetic-client.dll"))
-            throw new InvalidDataException("Неверный тип приложения.");
+            throw new InvalidDataException(Ui.T("Неверный тип приложения.", "Unexpected application type."));
         return new(meta.FileMajorPart, meta.FileMinorPart, meta.FileBuildPart, meta.FilePrivatePart);
     }
 
@@ -35,18 +35,18 @@ internal static class Deployment
     {
         var start = new ProcessStartInfo(file) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(file)! };
         foreach (var arg in args) start.ArgumentList.Add(arg);
-        return Process.Start(start) ?? throw new IOException("Не удалось запустить приложение.");
+        return Process.Start(start) ?? throw new IOException(Ui.T("Не удалось запустить приложение.", "Could not start the application."));
     }
 
     internal static async Task HandOff(string file, Version expected, bool tray)
     {
         if (Inspect(file, Installed) != expected || expected <= Version)
-            throw new InvalidDataException("Версия файла отличается от указанной в релизе.");
+            throw new InvalidDataException(Ui.T("Версия файла отличается от указанной в релизе.", "File version does not match the release."));
         string id = Guid.NewGuid().ToString("N");
         using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\kc-stage-" + id);
         using var worker = Launch(file, "--replace", Environment.ProcessId.ToString(), id, tray ? "--tray" : "--window");
         if (!await Task.Run(() => ready.WaitOne(20000)) || worker.HasExited)
-            throw new IOException("Процесс обновления не готов. Клиент продолжает работу.");
+            throw new IOException(Ui.T("Процесс обновления не готов. Клиент продолжает работу.", "Updater not ready. The client will remain open."));
     }
 
     internal static string Replace(string[] args, bool setup, Func<Stream> payload)
@@ -59,7 +59,7 @@ internal static class Deployment
         return Install(target, payload, setup, args[3] == "--tray", () =>
         {
             ready.Set();
-            if (!parent.WaitForExit(30000)) throw new IOException("Приложение не завершилось.");
+            if (!parent.WaitForExit(30000)) throw new IOException(Ui.T("Приложение не завершилось.", "The application did not exit."));
         });
     }
 
@@ -70,14 +70,14 @@ internal static class Deployment
         var stamp = Guid.NewGuid().ToString("N");
         string staged = target + "." + stamp + ".tmp", backup = staged + ".bak";
         bool existed = File.Exists(target), replaced = false, stopped = false;
-        if (existed && Inspect(target) > Version) throw new IOException("Установлена более новая версия.");
+        if (existed && Inspect(target) > Version) throw new IOException(Ui.T("Установлена более новая версия.", "A newer version is installed."));
         string warning = "";
         try
         {
             using (var src = payload())
             using (var dst = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 src.CopyTo(dst);
-            if (Inspect(staged) != Version) throw new InvalidDataException("Проверка версии не пройдена.");
+            if (Inspect(staged) != Version) throw new InvalidDataException(Ui.T("Проверка версии не пройдена.", "Version verification failed."));
             // Файл уже подготовлен. При автообновлении здесь ждём выхода старого процесса перед заменой.
             release?.Invoke();
             stopped = true;
@@ -91,8 +91,8 @@ internal static class Deployment
             var clock = Stopwatch.StartNew();
             while (!started.WaitOne(150))
                 if (app.HasExited || clock.Elapsed.TotalSeconds > 35)
-                    throw new IOException("Новая версия не подтвердила запуск.");
-            if (app.HasExited || Inspect(target) != Version) throw new IOException("Не удалось проверить запущенную версию.");
+                    throw new IOException(Ui.T("Новая версия не подтвердила запуск.", "New version did not confirm startup."));
+            if (app.HasExited || Inspect(target) != Version) throw new IOException(Ui.T("Не удалось проверить запущенную версию.", "Unable to verify the running version."));
         }
         catch (Exception failure)
         {
@@ -105,7 +105,7 @@ internal static class Deployment
             }
             catch (Exception rollback)
             {
-                throw new IOException($"Автоматический возврат не подтверждён. Резервный файл {backup}. {rollback.Message}", failure);
+                throw new IOException((Ui.English ? $"Automatic rollback unconfirmed. Backup file: {backup}. {rollback.Message}" : $"Автоматический возврат не подтверждён. Резервный файл {backup}. {rollback.Message}"), failure);
             }
             throw;
         }
@@ -119,7 +119,7 @@ internal static class Deployment
             if (setup && entry.Enabled && !entry.Matches(target))
                 StartupSettings.SetStartup(true, entry.Hidden, target);
         }
-        catch (Exception e) { warning = "Приложение обновлено. Проверьте автозапуск в настройках. " + e.Message; }
+        catch (Exception e) { warning = Ui.T("Приложение обновлено. Проверьте автозапуск в настройках. ", "Application updated. Check startup settings. ") + e.Message; }
         return warning;
     }
 

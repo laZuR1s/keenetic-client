@@ -89,12 +89,14 @@ public partial class UpdateWindow : Window
 
     private void Describe()
     {
-        Versions.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)}  →  {UpdateCheck.Format(release.Version)}";
-        Message.Text = $"Обновить приложение и перезапустить?\n{(Deployment.Installed ? "Установленная версия" : "Переносимая версия")}  ·  {release.Size / 1e6:F1} МБ";
+        Versions.Text = (Ui.English ? $"Version {UpdateCheck.Format(UpdateCheck.Current)}  →  {UpdateCheck.Format(release.Version)}" : $"Версия {UpdateCheck.Format(UpdateCheck.Current)}  →  {UpdateCheck.Format(release.Version)}");
+        Message.Text = Ui.T("Обновить приложение и перезапустить?\n","Update and restart?\n") +
+            (Deployment.Installed ? Ui.T("Установленная версия","Installed version") : Ui.T("Переносимая версия","Portable version")) +
+            "  ·  " + (release.Size / 1e6).ToString("F1",Ui.Culture) + Ui.T(" МБ"," MB");
         if (release.Asset == null || release.Digest == null)
         {
-            Message.Text = "В релизе нет подходящей сборки с контрольной суммой.";
-            Download.Content = "Проверить снова";
+            Message.Text = Ui.T("В релизе нет подходящей сборки с контрольной суммой.", "No matching build with a checksum is available.");
+            Download.Content = Ui.T("Проверить снова", "Check again");
         }
     }
 
@@ -102,7 +104,7 @@ public partial class UpdateWindow : Window
     {
         Loaded -= DownloadClick;
         Download.Visibility = Visibility.Collapsed;
-        Later.Content = "Отмена";
+        Later.Content = Ui.T("Отмена", "Cancel");
         try
         {
             if (release.Asset == null || release.Digest == null)
@@ -110,23 +112,23 @@ public partial class UpdateWindow : Window
                 release = await UpdateCheck.Check();
                 if (stop.IsCancellationRequested) return;
                 if (release.Version <= UpdateCheck.Current) { Close(); return; }
-                Download.Content = "Обновить";
+                Download.Content = Ui.T("Обновить", "Update");
                 Describe();
                 return;
             }
             Progress.Value = 0;
             Progress.Visibility = Visibility.Visible;
-            Message.Text = "Загрузка…";
+            Message.Text = Ui.T("Загрузка…", "Downloading…");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             timeout.CancelAfter(TimeSpan.FromMinutes(10));
             var file = await UpdateCheck.Download(release, new Progress<int>(value =>
             {
-                if (Progress.IsVisible && !installing) { Progress.Value = value; Message.Text = $"Загрузка  ·  {value}%"; }
+                if (Progress.IsVisible && !installing) { Progress.Value = value; Message.Text = (Ui.English ? $"Downloading  ·  {value}%" : $"Загрузка  ·  {value}%"); }
             }), timeout.Token);
             stop.Token.ThrowIfCancellationRequested();
             installing = true;
             Later.IsEnabled = false;
-            Message.Text = "Подготовка к перезапуску…";
+            Message.Text = Ui.T("Подготовка к перезапуску…", "Preparing to restart…");
             // Закрываем клиент только после сигнала готовности от скачанного процесса обновления.
             await Deployment.HandOff(file,release.Version,Owner is MainWindow { WasInTray: true });
             try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(file)!,"completed"),""); }
@@ -139,11 +141,11 @@ public partial class UpdateWindow : Window
             Message.Text = ex switch
             {
                 IOException or InvalidDataException => ex.Message,
-                OperationCanceledException => "Загрузка прервана.",
-                UnauthorizedAccessException => "Нет доступа к папке приложения.",
-                _ => "Не удалось получить обновление. Проверьте соединение."
+                OperationCanceledException => Ui.T("Загрузка прервана.", "Download cancelled."),
+                UnauthorizedAccessException => Ui.T("Нет доступа к папке приложения.", "Cannot access the application folder."),
+                _ => Ui.T("Не удалось получить обновление. Проверьте соединение.", "Could not get the update. Check your connection.")
             };
-            Download.Content = "Повторить";
+            Download.Content = Ui.T("Повторить", "Retry");
         }
         finally
         {
@@ -151,7 +153,7 @@ public partial class UpdateWindow : Window
             Progress.Visibility = Visibility.Collapsed;
             Download.Visibility = Visibility.Visible;
             Later.IsEnabled = true;
-            Later.Content = "Позже";
+            Later.Content = Ui.T("Позже", "Later");
         }
     }
 }

@@ -55,10 +55,10 @@ public partial class LoginWindow : Window
         var router = fixedRouter ?? ParseAddress(Address.Text);
         var login = Username.Text.Trim();
         var password = Secret.Password;
-        if (router == null) { Status.Text = "Введите IP или HTTP(S)-адрес роутера."; Address.Focus(); return; }
+        if (router == null) { Status.Text = Ui.T("Введите IP или HTTP(S)-адрес роутера.", "Enter the router IP or HTTP(S) address."); Address.Focus(); return; }
         if (login.Length == 0) login = "admin";
         Submit.IsEnabled = Address.IsEnabled = Username.IsEnabled = Secret.IsEnabled = false;
-        Status.Text = "Выполняется вход…";
+        Status.Text = Ui.T("Выполняется вход…", "Signing in…");
         try
         {
             var cookies = new CookieContainer();
@@ -74,12 +74,12 @@ public partial class LoginWindow : Window
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
             {
-                MessageBox.Show(this, "Вход выполнен. Windows не удалось сохранить данные для следующего запуска.", Title);
+                MessageBox.Show(this, Ui.T("Вход выполнен. Windows не удалось сохранить данные для следующего запуска.", "Signed in. Windows could not save your credentials for next time."), Title);
             }
             DialogResult = true;
         }
-        catch (TaskCanceledException) { Status.Text = "Роутер не ответил вовремя. Проверьте адрес и подключение."; }
-        catch (HttpRequestException ex) { Status.Text = ex.StatusCode == HttpStatusCode.Forbidden ? "У этой учётной записи нет доступа к политикам." : $"Не удалось подключиться к Keenetic. {ex.Message}"; }
+        catch (TaskCanceledException) { Status.Text = Ui.T("Роутер не ответил вовремя. Проверьте адрес и подключение.", "Router timed out. Check the address and connection."); }
+        catch (HttpRequestException ex) { Status.Text = ex.StatusCode == HttpStatusCode.Forbidden ? Ui.T("У этой учётной записи нет доступа к политикам.", "This account cannot access policies.") : (Ui.English ? $"Could not connect to Keenetic. {ex.Message}" : $"Не удалось подключиться к Keenetic. {ex.Message}"); }
         catch (Exception ex) { Status.Text = ex.Message; }
         finally
         {

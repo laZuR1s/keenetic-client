@@ -22,10 +22,10 @@ internal static class StartupSettings
         {
             get
             {
-                if (Target == null) return "Путь не распознан";
+                if (Target == null) return Ui.T("Путь не распознан", "Unknown path");
                 try
                 {
-                    if (!File.Exists(Target)) return Target + " · файл отсутствует";
+                    if (!File.Exists(Target)) return Target + Ui.T(" · файл отсутствует", " · file missing");
                     return Target + " · " + FileVersionInfo.GetVersionInfo(Target).FileVersion;
                 }
                 catch { return Target; }
@@ -55,13 +55,13 @@ internal static class StartupSettings
     {
         var previous = Read();
         path ??= Environment.ProcessPath!;
-        if (enabled && !File.Exists(path)) throw new IOException("Файл автозапуска отсутствует.");
+        if (enabled && !File.Exists(path)) throw new IOException(Ui.T("Файл автозапуска отсутствует.", "Startup file not found."));
         try
         {
             Write(enabled ? $"\"{path}\" --startup" + (hidden ? " --tray" : "") : null);
             var result = Read();
             if (enabled ? !result.Matches(path) || result.Hidden != hidden : result.Configured)
-                throw new IOException("Не удалось подтвердить автозапуск.");
+                throw new IOException(Ui.T("Не удалось подтвердить автозапуск.", "Could not verify startup settings."));
         }
         catch { Write(previous.Command); throw; }
     }

@@ -5,19 +5,19 @@
         Background="#0C0C0E" Foreground="#F2F1F4" FontFamily="Segoe UI" FontSize="15"
         WindowStartupLocation="CenterScreen">
     <ScrollViewer Style="{StaticResource DeviceScroll}" VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="28,20" MaxWidth="360" VerticalAlignment="Center">
-        <TextBlock Text="Вход в Keenetic" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,20"/>
-        <Label Target="{Binding ElementName=Address}" Foreground="#D3D3DA" Padding="0,0,0,6">Адрес роутера</Label>
-        <ComboBox x:Name="Address" IsEditable="True" IsTextSearchEnabled="False" Height="42" Padding="7,0" VerticalContentAlignment="Center"
-                  MaxDropDownHeight="112">
+    <Border Margin="18,6" MaxWidth="414" Padding="24,14" VerticalAlignment="Center" Background="{DynamicResource Glass.Panel}" BorderBrush="{DynamicResource Glass.Edge}" BorderThickness="1" CornerRadius="18"><StackPanel>
+        <TextBlock Text="{DynamicResource Text.SignInToKeenetic}" FontSize="25" FontWeight="SemiBold" Margin="0,0,0,9"/>
+        <Label Target="{Binding ElementName=Address}" Foreground="#D3D3DA" Padding="0,0,0,6" Content="{DynamicResource Text.RouterAddress}"/>
+        <ComboBox x:Name="Address" IsEditable="True" IsTextSearchEnabled="False" Height="38" Padding="7,0" VerticalContentAlignment="Center"
+                  MaxDropDownHeight="104">
             <ComboBox.ItemContainerStyle>
                 <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
                     <Setter Property="Padding" Value="10,3"/>
                 </Style>
             </ComboBox.ItemContainerStyle>
         </ComboBox>
-        <Label Target="{Binding ElementName=Username}" Foreground="#D3D3DA" Padding="0,28,0,6">Логин</Label>
-        <Grid><TextBox x:Name="Username" Height="42" Padding="7,0" VerticalContentAlignment="Center"/>
+        <Label Target="{Binding ElementName=Username}" Foreground="#D3D3DA" Padding="0,14,0,5" Content="{DynamicResource Text.Username}"/>
+        <Grid><TextBox x:Name="Username" Height="38" Padding="7,0" VerticalContentAlignment="Center"/>
         <TextBlock Text="admin" Foreground="#B7B7C4" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False">
                 <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
                     <Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions>
@@ -25,13 +25,13 @@
                         <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=Username}" Value="False"/>
                     </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible"/></MultiDataTrigger></Style.Triggers></Style></TextBlock.Style>
             </TextBlock></Grid>
-        <Label Target="{Binding ElementName=Secret}" Foreground="#D3D3DA" Padding="0,28,0,6">Пароль</Label>
-        <PasswordBox x:Name="Secret" Height="42" Padding="7,0" VerticalContentAlignment="Center"/>
-        <TextBlock Text="Вход сохранится в вашем профиле Windows." Foreground="#B0AFB8" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0"/>
-        <TextBlock x:Name="Status" Style="{StaticResource InlineMessage}" Foreground="#FFC898" TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
-        <Button x:Name="Submit" IsDefault="True" Click="SignInClick" Height="40" Margin="0,18,0,0"
-                Background="#FFB15C" BorderThickness="0" Foreground="#1A1714" FontWeight="SemiBold" Content="Войти">
+        <Label Target="{Binding ElementName=Secret}" Foreground="#D3D3DA" Padding="0,14,0,5" Content="{DynamicResource Text.Password}"/>
+        <PasswordBox x:Name="Secret" Height="38" Padding="7,0" VerticalContentAlignment="Center"/>
+        <TextBlock Text="{DynamicResource Text.SavedSignIn}" Foreground="#B0AFB8" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        <TextBlock x:Name="Status" Style="{StaticResource InlineMessage}" Foreground="{DynamicResource Glass.Accent}" TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <Button x:Name="Submit" IsDefault="True" Click="SignInClick" Height="38" Margin="0,10,0,0"
+                Style="{StaticResource ChooseButton}" Content="{DynamicResource Text.SignIn}">
         </Button>
-    </StackPanel>
+    </StackPanel></Border>
     </ScrollViewer>
 </Window>

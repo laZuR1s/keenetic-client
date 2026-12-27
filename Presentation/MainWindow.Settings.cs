@@ -28,7 +28,7 @@ public partial class MainWindow
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
-            SettingsMessage.Text = "Не удалось прочитать настройки Windows.";
+            SettingsMessage.Text = Ui.T("Не удалось прочитать настройки Windows.", "Could not read Windows settings.");
             AutoStart.IsEnabled = StartMinimized.IsEnabled = HideOnClose.IsEnabled = false;
         }
     }
@@ -54,7 +54,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             LoadSettings();
-            SettingsMessage.Text = "Windows не удалось сохранить настройку.";
+            SettingsMessage.Text = Ui.T("Windows не удалось сохранить настройку.", "Windows could not save this setting.");
         }
     }
 
@@ -63,11 +63,11 @@ public partial class MainWindow
         if (release.Asset == null || release.Digest == null)
         {
             CheckButton.Tag = null;
-            UpdateMessage.Text = "Сборка Windows x64 недоступна";
+            UpdateMessage.Text = Ui.T("Сборка Windows x64 недоступна", "Windows x64 build unavailable");
             return;
         }
         CheckButton.Tag = release;
-        UpdateMessage.Text = $"Версия {UpdateCheck.Format(release.Version)}";
+        UpdateMessage.Text = (Ui.English ? $"Version {UpdateCheck.Format(release.Version)}" : $"Версия {UpdateCheck.Format(release.Version)}");
     }
 
     private async void CheckUpdates(object sender, RoutedEventArgs e)
@@ -78,7 +78,7 @@ public partial class MainWindow
             return;
         }
         CheckButton.IsEnabled = false;
-        UpdateMessage.Text = "Проверяю…";
+        UpdateMessage.Text = Ui.T("Проверяю…", "Checking…");
         try
         {
             var latest = await UpdateCheck.Check();
@@ -86,17 +86,19 @@ public partial class MainWindow
             {
                 UpdateWindow.Found(latest, true);
             }
-            else UpdateMessage.Text = $"Версия {UpdateCheck.Format(UpdateCheck.Current)} актуальна";
+            else UpdateMessage.Text = (Ui.English ? $"Version {UpdateCheck.Format(UpdateCheck.Current)} is up to date" : $"Версия {UpdateCheck.Format(UpdateCheck.Current)} актуальна");
         }
         catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException
             or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            UpdateMessage.Text = "GitHub недоступен. Повторите попытку позже.";
+            UpdateMessage.Text = Ui.T("GitHub недоступен. Повторите попытку позже.", "GitHub unavailable. Try later.");
         }
         finally { CheckButton.IsEnabled = true; }
     }
 
-    private void LayoutFutureActions(object sender, SizeChangedEventArgs e)
+    private void LayoutFutureActions(object sender, SizeChangedEventArgs e) => ResizeFutureActions(e.NewSize.Width);
+
+    private void ResizeFutureActions(double width)
     {
         var buttons = FutureActions.Children.OfType<Button>();
         var required = buttons.Max(button =>
@@ -105,7 +107,7 @@ public partial class MainWindow
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             return label.DesiredSize.Width + button.Padding.Left + button.Padding.Right + button.Margin.Left + button.Margin.Right + 4;
         });
-        FutureActions.Columns = e.NewSize.Width >= required * 2 ? 2 : 1;
+        FutureActions.Columns = width >= required * 2 ? 2 : 1;
     }
 
     private static BitmapFrame LargestIcon()
