@@ -45,7 +45,7 @@ internal sealed partial class RouterApi
         var match = Regex.Match(os,@"^(\d+\.\d+)(?:\.|\s|$)");
         bool identified = Version.TryParse(match.Groups[1].Value,out var version) &&
             !Regex.IsMatch(os,"alpha|beta|draft|preview",RegexOptions.IgnoreCase);
-        var min = new Version(5,0);
+        var min = file?.MinimumOs ?? new Version(5,0);
         Check(identified && version >= min,(Ui.English ? $"KeeneticOS {os} · requires stable version {min} or later" : $"KeeneticOS {os} · мастер поддерживает стабильные версии от {min}"));
         Check(Regex.IsMatch(Field(info,"components"),@"\bwireguard\b",RegexOptions.IgnoreCase),
             Ui.T("Компонент WireGuard · при отсутствии проверьте состав системы", "WireGuard component · check installed components if missing"));
@@ -68,22 +68,12 @@ internal sealed partial class RouterApi
         string iface = previous?.Interface ?? "";
         if (file != null)
         {
+            Check(TunnelIds(interfaces,config).Length==0,Ui.T("Список VPN изменился. Откройте мастер заново.", "VPN list changed. Reopen the wizard."));
             iface = Enumerable.Range(0,256).Select(n => "Wireguard"+n)
                 .FirstOrDefault(id => !interfaces.ContainsKey(id) && !config.ContainsKey(id)) ?? "";
             Check(iface != "", Ui.T("Свободный интерфейс WireGuard", "Free WireGuard interface"));
             Check(!interfaces.Any(x => Field(x.Value,"address") == file.Address) &&
                   !ContainsValue(config,file.Address),Ui.T("Нет совпадающего адреса", "No duplicate address"));
-            bool distinct = true;
-            foreach (var id in interfaces.Select(p => p.Key).Concat(config.Select(p => p.Key)).Distinct()
-                         .Where(k => k.StartsWith("Wireguard",StringComparison.OrdinalIgnoreCase)))
-            {
-                var wg = (config[id] as JsonObject)?["wireguard"] as JsonObject;
-                var key = Field(wg,"private-key");
-                if (!Regex.IsMatch(key,@"\A[A-Za-z0-9+/]{43}=\z") || key == file.Private ||
-                    wg?["peer"] == null || ContainsValue(wg["peer"],file.Peer))
-                    distinct = false;
-            }
-            Check(distinct,Ui.T("Ключи отличаются от существующих · при скрытых ключах замена заблокирована", "Keys differ from existing ones · hidden keys block replacement"));
         }
         else Check(previous != null && Online(interfaces[iface]) && Field(interfaces[iface],"address") == previous.Address,
             Ui.T("Подключение из сохранённого профиля активно", "Saved connection is active"));
@@ -105,6 +95,12 @@ internal sealed partial class RouterApi
             string iface = "interface "+id;
             string peer = $"{iface} wireguard peer {file.Peer}";
             await Command($"{iface} security-level public");
+            if (file.Amnezia)
+            {
+                await ImportNative(id,file);
+                await Command($"{iface} up");
+                return;
+            }
             await Command($"{iface} ip address {file.Address} 255.255.255.255");
             if (file.Mtu > 0) await Command($"{iface} ip mtu {file.Mtu}");
             await Command($"{iface} wireguard private-key {file.Private}");

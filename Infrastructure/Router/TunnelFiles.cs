@@ -9,11 +9,11 @@ using System.Text.RegularExpressions;
 namespace KeeneticClients;
 
 // Never persist this object or the source file. Only the public routing profile is serializable.
-internal sealed class TunnelFile
+internal sealed partial class TunnelFile
 {
     internal required string Address, Endpoint, Private, Peer;
     internal string? Shared;
-    internal int KeepAlive, Mtu;
+    internal int KeepAlive, KeepAliveEnd, Mtu;
     internal required string[] Allowed, Dns;
 
     internal static string ReadText(string path)
@@ -25,9 +25,14 @@ internal sealed class TunnelFile
     internal static TunnelFile Load(string path)
     {
         if (!Path.GetExtension(path).Equals(".conf",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(Ui.T("Выберите .conf WireGuard.", "Select a WireGuard .conf file."));
+        return Parse(ReadText(path));
+    }
+
+    internal static TunnelFile Parse(string text)
+    {
         var values = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         int section = 0;
-        foreach (string raw in ReadText(path).Split('\n'))
+        foreach (string raw in text.Split('\n'))
         {
             var line = raw.Split('#',2)[0].Trim();
             if (line.Length == 0 || line.StartsWith(';')) continue;
@@ -36,8 +41,9 @@ internal sealed class TunnelFile
             var pair = line.Split('=',2,StringSplitOptions.TrimEntries);
             string[] valid = section == 1 ? ["Address","PrivateKey","MTU","DNS"] :
                 ["PublicKey","PresharedKey","AllowedIPs","Endpoint","PersistentKeepalive"];
-            if (section == 0 || pair.Length != 2 || !valid.Contains(pair[0],StringComparer.OrdinalIgnoreCase) ||
-                pair[1].Length == 0 || !values.TryAdd(pair[0],pair[1]))
+            if (section == 0 || pair.Length != 2 ||
+                !(valid.Contains(pair[0],StringComparer.OrdinalIgnoreCase) || section == 1 && AscFields.ContainsKey(pair[0])) ||
+                pair[1].Length == 0 || pair[1].Any(char.IsControl) || !values.TryAdd(pair[0],pair[1]))
                 throw new InvalidDataException(Ui.T("Поддерживается один узел WireGuard. Есть неизвестное поле, повтор или неверная секция.", "Only one WireGuard peer is supported. Check for unknown fields, duplicates or invalid sections."));
         }
         string Required(string name) => values.GetValueOrDefault(name) ?? throw new InvalidDataException((Ui.English ? $"Missing field: {name}." : $"Не заполнено поле {name}."));
@@ -66,11 +72,20 @@ internal sealed class TunnelFile
             throw new InvalidDataException(Ui.T("Для безопасной замены нужен один IPv4-адрес интерфейса с маской /32.", "Safe replacement requires one IPv4 interface address with a /32 prefix."));
         string[] dns = values.ContainsKey("DNS") ? List("DNS") : [];
         if (dns.Any(ip => !Routes.V4(ip))) throw new InvalidDataException(Ui.T("Для DNS нужны IPv4-адреса.", "Use IPv4 addresses for DNS."));
-        var allowed = List("AllowedIPs").Select(Routes.Network).Distinct().ToArray();
+        var networks = List("AllowedIPs");
+        var allowed = networks.Where(s=>s!="::/0").Select(Routes.Network).Distinct().ToArray();
+        if (allowed.Length==0) throw new InvalidDataException(Ui.T("Для маршрутизации нужен IPv4.", "IPv4 routes are required."));
+        if (values.ContainsKey("HeaderProtectionKey")) Key("HeaderProtectionKey");
+        var asc = ReadAsc(values);
+        var interval=values.GetValueOrDefault("PersistentKeepalive","0").Split('-');
+        if (interval.Length>2 || interval.Any(s=>!ushort.TryParse(s,NumberStyles.None,CultureInfo.InvariantCulture,out _))
+            || int.Parse(interval[0])>int.Parse(interval[^1]) || interval.Length==2 && (int.Parse(interval[0])==0 || asc.Count==0))
+            throw new InvalidDataException(Ui.T("Проверьте диапазон PersistentKeepalive.","Check the PersistentKeepalive range."));
         return new TunnelFile { Address = address.BaseAddress.ToString(), Allowed = allowed, Dns = dns,
+            Asc = asc, SkipsIpv6 = networks.Contains("::/0"),
             Private = Key("PrivateKey"), Peer = Key("PublicKey"), Endpoint = Required("Endpoint"),
             Shared = values.ContainsKey("PresharedKey") ? Key("PresharedKey") : null,
-            KeepAlive = Number("PersistentKeepalive",0,65535), Mtu = Number("MTU",576,1500) };
+            KeepAlive = int.Parse(interval[0]), KeepAliveEnd=int.Parse(interval[^1]), Mtu = Number("MTU",576,1500) };
     }
 }
 

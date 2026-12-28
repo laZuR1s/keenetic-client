@@ -211,7 +211,9 @@ internal sealed partial class RouterApi
             if (file!=null)
             {
                 var config=await Request("/rci/interface");
-                Require(config is JsonObject map && !map.ContainsKey(plan.Interface),Ui.T("Интерфейс уже занят.", "Interface already in use."));
+                var state=await Request("/rci/show/interface");
+                Require(config is JsonObject map && state is JsonObject active && TunnelIds(active,map).Length==0,
+                    Ui.T("Список VPN изменился. Откройте мастер заново.", "VPN list changed. Reopen the wizard."));
                 await CreateTunnel(plan,file);
             }
             for (int n=0; ; n++)

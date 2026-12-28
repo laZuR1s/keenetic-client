@@ -40,6 +40,8 @@ public partial class MainWindow
         Control? first, last;
         string? configPath, listPath;
         Change? preview;
+        Replacement? replacement;
+        bool creating;
         int selectedMode = -1;
         static string Warning => Ui.T("Изменения затронут все устройства, использующие политику „По умолчанию“", "Changes affect every device using the Default policy");
         readonly TextBlock feedback = Label("");
@@ -123,6 +125,9 @@ public partial class MainWindow
         void Edit()
         {
             preview=null;
+            replacement=null;
+            ((TextBlock)footer.Children[0]).Text=rulesOnly || creating ? Warning :
+                Ui.T("Сначала проверим подключения. До подтверждения изменений не будет.", "We will check connections first. No changes until you confirm.");
             footer.Children[0].Visibility=Visibility.Visible;
             Reset(rulesOnly ? Ui.T("Обновить маршруты", "Update routes") : Ui.T("Загрузить конфигурацию", "Import configuration"));
             if (rulesOnly && Previous==null)
@@ -134,6 +139,17 @@ public partial class MainWindow
             {
                 first=Add(Ui.T("Выбрать конфиг", "Choose config"),()=>Pick(true));
                 Text(configPath==null ? Ui.T("Файл задаёт подключение к туннелю", "This file defines the tunnel connection") : Path.GetFileName(configPath)+Ui.T("  ·  Файл задаёт подключение к туннелю", "  ·  This file defines the tunnel connection"));
+                if (!creating)
+                {
+                    Text(Ui.T("Если подключение WireGuard или AmneziaWG одно, заменим его с сохранением маршрутов. Если подключений нет, предложим создать новое. При нескольких туннелях замена заблокирована.",
+                        "One WireGuard or AmneziaWG tunnel will be replaced with its routes preserved. If none exist, you can create one. Multiple tunnels block replacement."));
+                    page.Children.Add(feedback);
+                    cancel.Content=Ui.T("Отмена","Cancel");
+                    primary.Content=Ui.T("Продолжить","Continue");
+                    primary.Visibility=Visibility.Visible;
+                    return;
+                }
+                Text(Ui.T("Туннелей WireGuard нет. Будет создано новое подключение.", "No WireGuard tunnels found. A new connection will be created."));
             }
             Text(Ui.T("Выбрать маршрутизацию", "Choose routing"),18);
             Text(Ui.T("Список определяет, какой трафик пойдёт через туннель", "The list determines which traffic uses the tunnel"));
@@ -174,9 +190,9 @@ public partial class MainWindow
 
         void Pick(bool config)
         {
-            var dialog=new OpenFileDialog { Filter=config ? "WireGuard|*.conf" : Ui.T("Маршруты|*.txt;*.list;*.cidr|Все файлы|*.*", "Routes|*.txt;*.list;*.cidr|All files|*.*") };
+            var dialog=new OpenFileDialog { Filter=config ? "WireGuard / AmneziaWG|*.conf" : Ui.T("Маршруты|*.txt;*.list;*.cidr|Все файлы|*.*", "Routes|*.txt;*.list;*.cidr|All files|*.*") };
             if (dialog.ShowDialog(owner)!=true) return;
-            if (config) { file=null; configPath=dialog.FileName; }
+            if (config) { file=null; creating=false; configPath=dialog.FileName; }
             else { selectedMode=2; rules=null; listPath=dialog.FileName; }
             dirty=true;
             feedback.Text="";
@@ -207,12 +223,59 @@ public partial class MainWindow
             finally { page.IsEnabled=footer.IsEnabled=true; working=false; RestoreFocus(); }
         }
 
+        void ProfileNotes()
+        {
+            if (file==null) return;
+            Text(file.Amnezia ? $"AmneziaWG · KeeneticOS ≥ {file.MinimumOs}" : "WireGuard");
+            if (file.SkipsIpv6) Text(Ui.T("Будет импортирован только IPv4. Трафик IPv6 (::/0) останется вне нового туннеля.",
+                "Only IPv4 will be imported. IPv6 (::/0) will stay outside the new tunnel."));
+            if (file.Dns.Length>0) Text(Ui.T("DNS из файла не применяется. Сохраняются настройки DNS роутера.",
+                "DNS from the file is skipped. Router DNS settings are preserved."));
+            if (owner.router.Scheme=="http") Text(Ui.T("При HTTP ключи передаются без шифрования.", "HTTP transmits keys without encryption."));
+        }
+
         async Task Continue()
         {
+            if (replacement is { } planToReplace)
+            {
+                if (!Confirm(Ui.T($"Заменить {planToReplace.Label} ({planToReplace.Id})? Подключение может прерваться. Убедитесь, что резервная копия Keenetic сохранена.",
+                    $"Replace {planToReplace.Label} ({planToReplace.Id})? Connectivity may drop. Make sure you have a Keenetic backup."))) return;
+                Reset(Ui.T("Замена VPN и проверка подключения…","Replacing VPN and checking connectivity…"));
+                var status=await owner.api.ReplaceTunnel(planToReplace,file!,history);
+                Finish(status);
+                return;
+            }
             var accepted=preview;
             if (accepted==null)
             {
                 if (!rulesOnly) file=TunnelFile.Load(configPath ?? throw new InvalidDataException(Ui.T("Выберите файл .conf.", "Choose a .conf file.")));
+                if (!rulesOnly && !creating)
+                {
+                    Reset(Ui.T("Проверяю подключения…","Checking connections…"));
+                    var id=await owner.api.DetectTunnel();
+                    if (id==null)
+                    {
+                        creating=true;
+                        feedback.Text="";
+                        Edit();
+                        return;
+                    }
+                    replacement=await owner.api.InspectReplacement(id,file!);
+                    Reset(Ui.T("Замена существующего VPN","Replace existing VPN"));
+                    Text($"{replacement.Label} ({id})  ←  {Path.GetFileName(configPath)}",18);
+                    if (replacement.Disabled) Text(Ui.T("Это подключение выключено. После замены оно будет включено.", "This connection is disabled. Replacement will enable it."));
+                    Text(Ui.T("Заменим параметры туннеля и ключи. Название, IP-маршруты, доменные группы и назначения устройств сохраняются.",
+                        "Tunnel parameters and keys will change. The name, IP routes, domain groups and device assignments stay in place."));
+                    ProfileNotes();
+                    Text(Ui.T("Прежний профиль подготовлен для автоматического отката в памяти. Сохраните резервную копию в Keenetic на случай потери связи. История приложения восстанавливает только маршруты.",
+                        "The old profile is held in memory for automatic rollback. Save a Keenetic backup in case connectivity is lost. App history restores routes only."));
+                    ((TextBlock)footer.Children[0]).Text=Ui.T("Затронуты все политики и устройства, использующие этот VPN.", "All policies and devices using this VPN are affected.");
+                    first=Add(Ui.T("Назад","Back"),Edit);
+                    primary.Content=Ui.T("Заменить VPN","Replace VPN");
+                    primary.Visibility=Visibility.Visible;
+                    cancel.Content=Ui.T("Отмена","Cancel");
+                    return;
+                }
                 if (listPath!=null)
                 {
                     rules=null;
@@ -245,7 +308,7 @@ public partial class MainWindow
                 Text(Ui.T("Меняются маршруты политики «По умолчанию». Назначения устройств сохраняются.", "Default policy routes will change. Device assignments will stay the same."));
                 Text(string.Join("\n",result.Results.Take(2)));
                 if (plan.Next.List.Domains) Text(Ui.T("Для доменных правил клиенты должны использовать DNS роутера.", "Domain rules require clients to use the router for DNS."));
-                if (owner.router.Scheme=="http" && file!=null) Text(Ui.T("При HTTP ключи передаются без шифрования.", "HTTP transmits keys without encryption."));
+                ProfileNotes();
                 first=Add(Ui.T("Назад", "Back"),Edit);
 
                 string[] before=Previous?.List.Rules ?? [];
@@ -264,6 +327,8 @@ public partial class MainWindow
         {
             dirty=false;
             file=null;
+            replacement=null;
+            footer.Children[0].Visibility=Visibility.Collapsed;
             owner.updated=-60000;
             Reset(Ui.T("Результат", "Result"));
             Text(status);

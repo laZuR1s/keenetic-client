@@ -26,11 +26,24 @@ internal sealed class TunnelHistory(Uri router)
             Entries = JsonSerializer.Deserialize<List<Change>>(ProtectedData.Unprotect(File.ReadAllBytes(FileName),origin,DataProtectionScope.CurrentUser))
                 ?? throw new InvalidDataException();
     }
+    internal void UpdateTunnel(string id,TunnelFile file)
+    {
+        var current=Current;
+        if (current?.Interface!=id) return;
+        var copy = Entries.Select(entry=>ReferenceEquals(entry.Next,current)
+            ? entry with { Next=current with { Address=file.Address,Endpoint=file.Endpoint,Allowed=file.Allowed } }
+            : entry).ToList();
+        Write(copy);
+    }
     internal void Store(Change entry, bool append = false)
     {
         List<Change> copy = [..Entries];
         if (append) copy.Add(entry);
         else copy[^1] = entry;
+        Write(copy);
+    }
+    private void Write(List<Change> copy)
+    {
         var bytes = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(copy),origin,DataProtectionScope.CurrentUser);
         Directory.CreateDirectory(Path.GetDirectoryName(FileName)!);
         string temp = FileName + Guid.NewGuid().ToString("N");

@@ -12,6 +12,47 @@ static void Check(bool ok, string test)
     Console.WriteLine("PASS " + test);
 }
 
+// Локальный разбор без подключения к Keenetic и без реальных ключей.
+var sampleKey = Convert.ToBase64String(Enumerable.Repeat((byte)1,32).ToArray());
+var sampleConfig = $"""
+    [Interface]
+    Address = 192.0.2.4/32
+    PrivateKey = {sampleKey}
+    DNS = 192.0.2.1
+    Jc = 3
+    S3 = 20
+    H1 = 3123456789
+    HeaderProtectionKey = {sampleKey}
+    ContentPaddingAddition = 20-50
+    I1 = <b 0x01><r 12><b 0x02>
+    [Peer]
+    PublicKey = {sampleKey}
+    Endpoint = vpn.example.org:1234
+    AllowedIPs = 0.0.0.0/0, ::/0
+    PersistentKeepalive = 20-30
+    """;
+var awg = TunnelFile.Parse(sampleConfig);
+var normalized = TunnelFile.Parse(awg.NativeConfig());
+Check(awg.MinimumOs==new Version(5,2) && awg.SkipsIpv6 && awg.Dns.Length==1 &&
+    !normalized.SkipsIpv6 && normalized.Dns.Length==0 && normalized.Allowed.SequenceEqual(["0.0.0.0/0"]) &&
+    normalized.Asc.Count==6 && normalized.KeepAliveEnd==30 && awg.NativeConfig()==normalized.NativeConfig(),
+    "AWG 3.1 IPv4 profile and keepalive range");
+foreach (var invalid in new[]{sampleConfig.Replace("20-30","30-20"),sampleConfig.Replace("Jc","PostUp"),
+    sampleConfig.Replace("::/0","::/1"),sampleConfig.Replace("Jc = 3","Jc = 3\nJc = 4"),
+    sampleConfig.Replace("HeaderProtectionKey = "+sampleKey,"HeaderProtectionKey = bad")})
+{
+    try { TunnelFile.Parse(invalid); throw new Exception("Bad config accepted"); }
+    catch (InvalidDataException) { Check(true,"invalid tunnel input rejected"); }
+}
+var interfaces = new JsonObject { ["Ethernet0"]=new JsonObject() };
+var settings = new JsonObject();
+Check(RouterApi.TunnelIds(interfaces,settings).Length==0,"no WireGuard");
+settings["Wireguard2"]=new JsonObject();
+Check(RouterApi.TunnelIds(interfaces,settings).Single()=="Wireguard2","configured but inactive tunnel");
+interfaces["Wireguard2"]=new JsonObject();
+interfaces["Wireguard4"]=new JsonObject();
+Check(RouterApi.TunnelIds(interfaces,settings).Length==2,"multiple distinct tunnels");
+
 var uri = new Uri("http://router.invalid/");
 foreach (var scenario in new[] { "valid", "idle", "wrong", "missing", "other", "twice", "denied", "offline", "timeout",
     "conflict", "removed", "expired-write", "retry-write", "expired-readback", "expired-save", "lost-write", "lost-save" })
