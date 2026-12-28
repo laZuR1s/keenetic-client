@@ -8,6 +8,10 @@ namespace KeeneticClients;
 internal static class Glass
 {
     internal const int DefaultTransparency = 50;
+    internal const int DefaultBlur = 0;
+    internal static int Blur { get; private set; }
+    internal static bool EffectsEnabled { get; private set; }
+    internal static event Action? Changed;
     internal static string[] Palette => Ui.Palette;
     internal static int Index { get; private set; }
     internal static int Transparency { get; private set; }
@@ -22,14 +26,16 @@ internal static class Glass
     {
         Index = Ui.Read("Accent",0,Palette.Length-1);
         Transparency = Ui.Read("Transparency",DefaultTransparency,100);
+        Blur = Ui.Read("BackdropBlur",DefaultBlur,100);
         Ui.ChangeLanguage(Ui.English);
         Paint();
     }
 
-    internal static void Set(int index,int transparency)
+    internal static void Set(int index,int transparency,int? blur=null)
     {
         Index=index;
         Transparency=Math.Clamp(transparency,0,100);
+        Blur=Math.Clamp(blur ?? Blur,0,100);
         Paint();
     }
 
@@ -39,7 +45,8 @@ internal static class Glass
     internal static void Paint()
     {
         var resources = Application.Current.Resources;
-        double amount = WindowAppearance.Effects ? Transparency / 100d * MaxTransparency : 0;
+        EffectsEnabled = WindowAppearance.Effects;
+        double amount = EffectsEnabled ? Transparency / 100d * MaxTransparency : 0;
         Color Fade(Color c,int minimum) => Color.FromArgb((byte)Math.Round(255-(255-minimum)*amount),c.R,c.G,c.B);
         Color Mix(Color a,Color b,double share) => Color.FromRgb(
             (byte)(a.R+(b.R-a.R)*share),(byte)(a.G+(b.G-a.G)*share),(byte)(a.B+(b.B-a.B)*share));
@@ -85,6 +92,7 @@ internal static class Glass
         {
             Center=new Point(.05,-.14),GradientOrigin=new Point(.05,-.14),RadiusX=.73,RadiusY=.86
         });
+        Changed?.Invoke();
     }
 
     internal static void Apply(Grid root)

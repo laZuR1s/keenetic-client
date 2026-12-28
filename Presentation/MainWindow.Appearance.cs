@@ -17,11 +17,16 @@ public partial class MainWindow
         // При открытом диалоге IsEnabled наследуется от страницы и не отражает настройки Windows.
         bool supported=WindowAppearance.Effects;
         GlassSlider.IsEnabled=supported;
+        BlurSlider.Value=Glass.Blur;
+        BlurSlider.IsEnabled=supported && Backdrop.Supported;
+        BlurValue.Text=supported && Backdrop.Supported ? $"{Glass.Blur}%" : "0%";
         GlassValue.Text=supported ? $"{Glass.Transparency}%" : "0%";
         GlassReason.Text=supported ? "" : SystemParameters.HighContrast
             ? Ui.T("Высокая контрастность Windows отключает прозрачность.", "Windows high contrast disables transparency.")
             : Ui.T("Включите эффекты прозрачности в настройках Windows.", "Enable transparency effects in Windows settings.");
         Swatches.Children.Clear();
+        if (supported && !Backdrop.Supported)
+            GlassReason.Text=Ui.T("Системное размытие недоступно. Требуется Windows 11 с поддержкой композиции.", "Background blur requires Windows 11 with composition support.");
         string[] names=[Ui.T("Оранжевый", "Orange"),Ui.T("Голубой", "Blue"),Ui.T("Бирюзовый", "Teal"),Ui.T("Зелёный", "Green"),Ui.T("Фиолетовый", "Purple"),Ui.T("Розовый", "Pink")];
         for(int i=0;i<names.Length;i++)
         {
@@ -43,19 +48,27 @@ public partial class MainWindow
         updatingAppearance=false;
     }
 
-    private void ChangeAppearance(int index,int transparency)
+    private void ChangeAppearance(int index,int transparency,int? blur=null)
     {
-        Glass.Set(index,transparency);
+        Glass.Set(index,transparency,blur);
         SaveAppearance();
         InitializeAppearance();
     }
 
     private void SaveAppearance()
     {
-        SettingsMessage.Text=Ui.Save(Glass.Index,Glass.Transparency) ? "" : Ui.T("Не удалось сохранить оформление в профиле Windows.", "Unable to save appearance to your Windows profile.");
+        SettingsMessage.Text=Ui.Save(Glass.Index,Glass.Transparency,Glass.Blur) ? "" : Ui.T("Не удалось сохранить оформление в профиле Windows.", "Unable to save appearance to your Windows profile.");
     }
 
-    private void ResetAppearance(object sender,RoutedEventArgs e) => ChangeAppearance(0,Glass.DefaultTransparency);
+    private void ResetAppearance(object sender,RoutedEventArgs e) => ChangeAppearance(0,Glass.DefaultTransparency,Glass.DefaultBlur);
+
+    private void AdjustBlur(object sender,RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (updatingAppearance || !IsLoaded) return;
+        Glass.Set(Glass.Index,Glass.Transparency,(int)e.NewValue);
+        BlurValue.Text=$"{Glass.Blur}%";
+        SaveAppearance();
+    }
 
     private void AdjustGlass(object sender,RoutedPropertyChangedEventArgs<double> e)
     {

@@ -29,6 +29,11 @@ internal static class WindowAppearance
         window.WindowStyle = WindowStyle.None;
         // Попиксельную прозрачность включаем до создания HWND. Содержимое остаётся непрозрачным.
         window.AllowsTransparency = true;
+        window.SourceInitialized += (_, _) =>
+        {
+            if (PresentationSource.FromVisual(window) is System.Windows.Interop.HwndSource source)
+                _ = new Backdrop(source);
+        };
         window.Background = Brushes.Transparent;
         WindowChrome.SetWindowChrome(window, new WindowChrome
         {

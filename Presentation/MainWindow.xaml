@@ -193,6 +193,12 @@
             </DockPanel>
             <Slider x:Name="GlassSlider" AutomationProperties.Name="{DynamicResource Text.Transparency}" ValueChanged="AdjustGlass" Style="{StaticResource GlassSliderStyle}"
                     Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"/>
+            <DockPanel Margin="0,10,0,3">
+              <TextBlock DockPanel.Dock="Right" x:Name="BlurValue" Foreground="{DynamicResource Glass.Accent}"/>
+              <TextBlock Text="{DynamicResource Text.BackdropBlur}"/>
+            </DockPanel>
+            <Slider x:Name="BlurSlider" AutomationProperties.Name="{DynamicResource Text.BackdropBlur}" ValueChanged="AdjustBlur" Style="{StaticResource GlassSliderStyle}"
+                    Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"/>
             <TextBlock x:Name="GlassReason" TextWrapping="Wrap" Foreground="#C5C5CA" FontSize="13" Style="{StaticResource InlineMessage}"/>
             <TextBlock Text="{DynamicResource Text.AccentColor}" Margin="0,11,0,7"/>
             <UniformGrid Columns="3" x:Name="Swatches"/>

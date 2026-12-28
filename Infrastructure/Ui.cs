@@ -24,7 +24,7 @@ internal static partial class Ui
         { return fallback; }
     }
 
-    internal static bool Save(int index,int transparency)
+    internal static bool Save(int index,int transparency,int blur)
     {
         try
         {
@@ -32,6 +32,7 @@ internal static partial class Ui
             key.SetValue("English",English ? 1 : 0);
             key.SetValue("Accent",index);
             key.SetValue("Transparency",transparency);
+            key.SetValue("BackdropBlur",blur);
             return true;
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)

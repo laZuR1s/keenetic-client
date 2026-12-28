@@ -69,6 +69,7 @@ internal static partial class Ui
         resources["Text.AppearanceAndLanguage"]=T("Внешний вид и язык","Appearance and language");
         resources["Text.AppLanguage"]=T("Язык приложения","App language");
         resources["Text.Transparency"]=T("Прозрачность","Transparency");
+        resources["Text.BackdropBlur"]=T("Размытие фона","Background blur");
         resources["Text.AccentColor"]=T("Акцентный цвет","Accent color");
         resources["Text.ResetAppearance"]=T("Сбросить оформление","Reset appearance");
         resources["Text.CheckForUpdates"]=T("Проверить обновления","Check for updates");
