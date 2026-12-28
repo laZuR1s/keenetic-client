@@ -10,8 +10,8 @@ internal sealed record Readiness(List<string> Results, Change? Plan);
 internal sealed partial class RouterApi
 {
     static string Field(JsonNode? item, string name) => (item as JsonObject)?[name]?.ToString() ?? "";
-    static bool Online(JsonNode? item) => Field(item,"connected").Equals("true",StringComparison.OrdinalIgnoreCase)
-        && Field(item,"link") == "up";
+    internal static bool Online(JsonNode? item) =>
+        Field(item,"connected").ToLowerInvariant() is "yes" or "true" && Field(item,"link") == "up";
     static bool Identifier(string value) => Regex.IsMatch(value, @"\A[A-Za-z][a-zA-Z0-9./_-]{0,62}\z");
     static bool ContainsValue(JsonNode? node,string expected) => node switch
     {

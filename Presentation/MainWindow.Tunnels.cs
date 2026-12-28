@@ -145,8 +145,9 @@ public partial class MainWindow
                 {
                     if (needsRollbackKey)
                     {
-                        Text(Ui.T("Keenetic скрывает приватный ключ. Нужен исходный .conf действующего подключения для отката. Ключ проверяется локально по публичному ключу роутера.",
-                            "Keenetic hides the private key. Select the original .conf for rollback. Its key is verified locally against the router public key."));
+                        page.Children.Add(feedback);
+                        Text(Ui.T("Для автоматического отката выберите исходный .conf. Если его нет, можно продолжить без отката. Перед заменой появится предупреждение.",
+                            "Choose the original .conf for automatic rollback. You can continue without rollback after reviewing the warning."));
                         first=Add(Ui.T("Выбрать прежний .conf","Choose previous .conf"),()=>{
                             var picker=new OpenFileDialog {Filter="WireGuard / AmneziaWG|*.conf"};
                             if (picker.ShowDialog(owner)!=true) return;
@@ -154,13 +155,25 @@ public partial class MainWindow
                             feedback.Text="";
                             Edit();
                         });
-                        if(rollbackPath!=null) Text(Path.GetFileName(rollbackPath));
+                        if(rollbackPath!=null)
+                        {
+                            Text(Path.GetFileName(rollbackPath));
+                            Add(Ui.T("Убрать прежний файл","Clear previous file"),()=>{
+                                rollbackPath=null;
+                                feedback.Text="";
+                                Edit();
+                            });
+                        }
                     }
-                    Text(Ui.T("Если подключение WireGuard или AmneziaWG одно, заменим его с сохранением маршрутов. Если подключений нет, предложим создать новое. При нескольких туннелях замена заблокирована.",
-                        "One WireGuard or AmneziaWG tunnel will be replaced with its routes preserved. If none exist, you can create one. Multiple tunnels block replacement."));
-                    page.Children.Add(feedback);
+                    else
+                    {
+                        Text(Ui.T("Если подключение WireGuard или AmneziaWG одно, заменим его с сохранением маршрутов. Если подключений нет, предложим создать новое. При нескольких туннелях замена заблокирована.",
+                            "One WireGuard or AmneziaWG tunnel will be replaced with its routes preserved. If none exist, you can create one. Multiple tunnels block replacement."));
+                        page.Children.Add(feedback);
+                    }
                     cancel.Content=Ui.T("Отмена","Cancel");
-                    primary.Content=Ui.T("Продолжить","Continue");
+                    primary.Content=needsRollbackKey && rollbackPath==null
+                        ? Ui.T("Продолжить без отката","Continue without rollback") : Ui.T("Продолжить","Continue");
                     primary.Visibility=Visibility.Visible;
                     return;
                 }
@@ -223,10 +236,12 @@ public partial class MainWindow
             try { await job(); }
             catch(Exception ex)
             {
+                TunnelDiagnostics.Log("wizard.error",ex);
                 if (ex is RollbackKeyRequiredException)
                 {
                     needsRollbackKey=true;
-                    feedback.Text=rollbackPath==null ? "" : Ui.T("Ключ не совпадает с текущим VPN. Выберите исходный профиль.","Key mismatch. Select the original profile.");
+                    feedback.Text=rollbackPath==null ? Ui.T("Keenetic не предоставил ключ для отката.","Keenetic did not provide a rollback key.") :
+                        Ui.T("Ключ выбранного файла не совпадает с текущим VPN.","The selected key does not match the current VPN.");
                     rollbackPath=null;
                     Edit();
                 }
@@ -259,12 +274,19 @@ public partial class MainWindow
 
         async Task Continue()
         {
+            TunnelDiagnostics.Log("wizard.continue");
             if (replacement is { } planToReplace)
             {
-                if (!Confirm(Ui.T($"Заменить {planToReplace.Label} ({planToReplace.Id})? Подключение может прерваться. Убедитесь, что резервная копия Keenetic сохранена.",
-                    $"Replace {planToReplace.Label} ({planToReplace.Id})? Connectivity may drop. Make sure you have a Keenetic backup."))) return;
+                var target=$"{planToReplace.Label} ({planToReplace.Id})";
+                var prompt=planToReplace.CanRollback
+                    ? Ui.T($"Заменить {target}? Подключение может прерваться. Убедитесь, что резервная копия Keenetic сохранена.",
+                        $"Replace {target}? Connectivity may drop. Make sure you have a Keenetic backup.")
+                    : Ui.T($"Заменить {target} файлом {Path.GetFileName(configPath)} БЕЗ ОТКАТА?\n\nПрежние ключи будут перезаписаны. Если VPN не заработает, устройства могут потерять доступ к интернету. Восстанавливать подключение придётся вручную.",
+                        $"Replace {target} with {Path.GetFileName(configPath)} WITHOUT ROLLBACK?\n\nExisting keys will be overwritten. Devices may lose internet access. You will need to restore the connection manually.");
+                if (!Confirm(prompt)) return;
+                if (!planToReplace.CanRollback) TunnelDiagnostics.Log("wizard.no-rollback-confirmed");
                 Reset(Ui.T("Замена VPN и проверка подключения…","Replacing VPN and checking connectivity…"));
-                var status=await owner.api.ReplaceTunnel(planToReplace,file!,history);
+                var status=await owner.api.ReplaceTunnel(planToReplace,file!,history,confirmedWithoutRollback:!planToReplace.CanRollback);
                 Finish(status);
                 return;
             }
@@ -276,6 +298,7 @@ public partial class MainWindow
                 {
                     Reset(Ui.T("Проверяю подключения…","Checking connections…"));
                     var id=await owner.api.DetectTunnel();
+                    TunnelDiagnostics.Log(id==null ? "wizard.create" : "wizard.replace");
                     if (id==null)
                     {
                         creating=true;
@@ -284,20 +307,25 @@ public partial class MainWindow
                         return;
                     }
                     var rollbackKey=rollbackPath==null ? null : TunnelFile.ReadRollbackKey(rollbackPath);
-                    replacement=await owner.api.InspectReplacement(id,file!,rollbackKey);
+                    replacement=await owner.api.InspectReplacement(id,file!,rollbackKey,withoutRollback:needsRollbackKey && rollbackPath==null);
+                    TunnelDiagnostics.Log("wizard.preview");
                     Reset(Ui.T("Замена существующего VPN","Replace existing VPN"));
                     Text($"{replacement.Label} ({id})  ←  {Path.GetFileName(configPath)}",18);
                     if (replacement.Disabled) Text(Ui.T("Это подключение выключено. После замены оно будет включено.", "This connection is disabled. Replacement will enable it."));
                     Text(Ui.T("Заменим параметры туннеля и ключи. Название, IP-маршруты, доменные группы и назначения устройств сохраняются.",
                         "Tunnel parameters and keys will change. The name, IP routes, domain groups and device assignments stay in place."));
                     ProfileNotes();
-                    Text(Ui.T("Перед сохранением дождёмся нового обмена с сервером. При сбое попробуем вернуть прежний профиль.",
-                        "We will wait for a new handshake before saving and attempt rollback on failure."));
-                    Text(Ui.T("Прежний профиль подготовлен для автоматического отката в памяти. Сохраните резервную копию в Keenetic на случай потери связи. История приложения восстанавливает только маршруты.",
-                        "The old profile is held in memory for automatic rollback. Save a Keenetic backup in case connectivity is lost. App history restores routes only."));
-                    ((TextBlock)footer.Children[0]).Text=Ui.T("Затронуты все политики и устройства, использующие этот VPN.", "All policies and devices using this VPN are affected.");
+                    Text(Ui.T("Перед сохранением проверим связь с сервером и маршруты.",
+                        "The handshake and routes will be checked before saving."));
+                    Text(replacement.CanRollback
+                        ? Ui.T("При сбое попробуем вернуть прежний профиль из памяти. История приложения восстанавливает только маршруты.",
+                            "On failure we will try to restore the previous profile from memory. App history restores routes only.")
+                        : Ui.T("Прежние ключи будут перезаписаны. Если новый VPN не подключится, восстановление возможно только вручную.",
+                            "The old keys will be overwritten. If the new VPN fails, manual recovery will be required."));
+                    ((TextBlock)footer.Children[0]).Text=(replacement.CanRollback ? "" : Ui.T("Без автоматического отката. ","No automatic rollback. "))+
+                        Ui.T("Затронуты все политики и устройства, использующие этот VPN.", "All policies and devices using this VPN are affected.");
                     first=Add(Ui.T("Назад","Back"),Edit);
-                    primary.Content=Ui.T("Заменить VPN","Replace VPN");
+                    primary.Content=replacement.CanRollback ? Ui.T("Заменить VPN","Replace VPN") : Ui.T("Заменить без отката","Replace without rollback");
                     primary.Visibility=Visibility.Visible;
                     cancel.Content=Ui.T("Отмена","Cancel");
                     return;

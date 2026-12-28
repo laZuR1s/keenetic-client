@@ -41,11 +41,27 @@ var peerConfig=JsonNode.Parse("""
     {"allow-ips":[{"address":"::","mask":0},{"address":"0.0.0.0","mask":"0.0.0.0"}]}
     """);
 Check(RouterApi.ReadAllowed(peerConfig).SequenceEqual(awg.Allowed),"router masks and reordered networks");
+var targetState=new JsonObject {["address"]="192.0.2.4", ["wireguard"]=new JsonObject {["public-key"]=sampleKey}};
+var targetPeer=peerConfig!.DeepClone().AsObject();
+targetPeer["key"]=sampleKey;
+targetPeer["endpoint"]=new JsonObject {["address"]="vpn.example.org:1234"};
+var targetConfig=new JsonObject{["wireguard"]=new JsonObject{["peer"]=new JsonArray(targetPeer),["asc"]=new JsonObject{["jc"]=3}}};
+var visible=RouterApi.InspectTarget(targetConfig,targetState,awg);
+Check(visible.Allowed.SequenceEqual(awg.Allowed),"inspect dual-stack target without the old private key");
+targetPeer["endpoint"]!["address"]="vpn.example.org:5555";
+Check(visible.Revision!=RouterApi.InspectTarget(targetConfig,targetState,awg).Revision,"detect endpoint changes after preview");
+targetConfig["wireguard"]!["peer"]!.AsArray().Add(targetPeer.DeepClone());
+try { RouterApi.InspectTarget(targetConfig,targetState,awg); throw new Exception("accepted multiple peers"); }
+catch (InvalidDataException) { Check(true,"reject ambiguous target without the old private key"); }
 Check(TunnelFile.RouterNetwork("192.0.2.0","255.255.255.0")=="192.0.2.0/24" &&
     TunnelFile.RouterNetwork("2001:db8::","48")=="2001:db8::/48","v4 and v6 prefixes");
 var multi=TunnelFile.Parse(sampleConfig.Replace("::/0","::/1, 8000::/1, 192.0.2.0/24"));
 Check(multi.Allowed.Length==4 && TunnelFile.Parse(multi.NativeConfig()).Allowed.SequenceEqual(multi.Allowed),"multiple networks retained");
 var live=JsonNode.Parse("""{"wireguard":{"peer":[{"public-key":"expected","online":true,"last-handshake":3}]}}""");
+Check(RouterApi.Online(JsonNode.Parse("""{"link":"up","connected":"yes"}""")) &&
+    RouterApi.Online(JsonNode.Parse("""{"link":"up","connected":true}""")) &&
+    !RouterApi.Online(JsonNode.Parse("""{"link":"down","connected":"yes"}""")) &&
+    !RouterApi.Online(JsonNode.Parse("""{"link":"up","connected":"no"}""")), "Keenetic text and boolean connection flags");
 Check(RouterApi.FreshHandshake(live,"expected",TimeSpan.FromSeconds(5)) &&
     !RouterApi.FreshHandshake(live,"expected",TimeSpan.Zero) &&
     !RouterApi.FreshHandshake(live,"different",TimeSpan.FromSeconds(5)),"recent handshake from intended peer");

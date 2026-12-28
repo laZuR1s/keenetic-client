@@ -10,11 +10,13 @@ namespace KeeneticClients;
 internal sealed class RollbackKeyRequiredException : Exception;
 
 // Только в памяти мастера. Старый профиль нужен для возврата при сбое.
-internal sealed class Replacement(string id, string label, TunnelFile before, HashSet<string> routes, bool disabled)
+internal sealed class Replacement(string id, string label, TunnelFile? before, HashSet<string> routes, bool disabled, string revision)
 {
     internal string Id => id;
     internal string Label => label;
-    internal TunnelFile Before => before;
+    internal TunnelFile? Before => before;
+    internal bool CanRollback => Before!=null;
+    internal string Revision => revision;
     internal HashSet<string> Routes => routes;
     internal bool Disabled => disabled;
 }
@@ -106,7 +108,25 @@ internal sealed partial class RouterApi
         return before;
     }
 
-    internal async Task<Replacement> InspectReplacement(string id, TunnelFile next, string? rollbackKey=null)
+    // Для проверки маршрутов и повторной сверки интерфейса приватный ключ не требуется.
+    internal static (string[] Allowed,string Endpoint,string Revision) InspectTarget(JsonObject config, JsonObject state, TunnelFile next)
+    {
+        if (config["wireguard"] is not JsonObject wg || wg["peer"] is not JsonArray {Count:1} peers ||
+            peers[0] is not JsonObject peer || Field(state,"mask") is not ("" or "255.255.255.255" or "32"))
+            throw new InvalidDataException(Ui.T("Нужен один узел WireGuard и адрес /32.", "One WireGuard peer and a /32 address are required."));
+        var endpoint=Field(peer["endpoint"],"address");
+        var publicKey=Field(state["wireguard"],"public-key");
+        Require(endpoint.Length>0 && publicKey.Length==44 && Field(peer,"key").Length==44,
+            Ui.T("Не удалось подтвердить текущее подключение.", "Cannot verify current connection."));
+        var awg=wg["asc"] is JsonObject asc && TunnelFile.DecodeAsc(asc).Values.Any(v=>v is not ("0" or "0-0"));
+        Require(awg==next.Amnezia,Ui.T("Смена типа WireGuard ↔ AmneziaWG не поддерживается.",
+            "Switching between WireGuard and AmneziaWG is unsupported."));
+        var revision=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n",
+            publicKey,Field(state,"address"),Field(state,"mtu"),wg.ToJsonString()))));
+        return (ReadAllowed(peer),endpoint,revision);
+    }
+
+    internal async Task<Replacement> InspectReplacement(string id, TunnelFile next, string? rollbackKey=null, bool withoutRollback=false)
     {
         BeginAction();
         var info = await Request("/rci/show/version");
@@ -125,23 +145,26 @@ internal sealed partial class RouterApi
             Ui.T("Не удалось подтвердить интерфейс.", "Could not confirm the interface."));
         Require(next.Allowed.Contains("0.0.0.0/0") && !state.Any(p=>p.Key!=id && Field(p.Value,"address")==next.Address),
             Ui.T("Для сохранения маршрутов нужен AllowedIPs 0.0.0.0/0 и свободный адрес.", "Use AllowedIPs 0.0.0.0/0 and a non-conflicting address."));
-        TunnelFile old;
-        try { old = ReadProfile(config[id]!.AsObject(),state[id]!.AsObject(),rollbackKey ?? next.Private); }
+        var target=InspectTarget(config[id]!.AsObject(),state[id]!.AsObject(),next);
+        TunnelFile? old=null;
+        try
+        {
+            if (!withoutRollback)
+                old = ReadProfile(config[id]!.AsObject(),state[id]!.AsObject(),rollbackKey ?? next.Private);
+        }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException)
         {
             throw new InvalidDataException(Ui.T("Не удалось подготовить откат. Проверьте параметры AmneziaWG, ключи, один узел и маски AllowedIPs.",
                 "Cannot prepare rollback. Check AmneziaWG settings, keys, single peer and AllowedIPs masks."));
         }
         var ipv6=next.Allowed.Where(n=>n.Contains(':')).Select(System.Net.IPNetwork.Parse).ToArray();
-        Require(old.Allowed.Where(n=>n.Contains(':')).Select(System.Net.IPNetwork.Parse).All(n=>
+        Require(target.Allowed.Where(n=>n.Contains(':')).Select(System.Net.IPNetwork.Parse).All(n=>
             ipv6.Any(v=>v.PrefixLength<=n.PrefixLength && v.Contains(n.BaseAddress))),
             Ui.T("Новый профиль не покрывает прежние IPv6-сети. Замена остановлена.",
                 "The new profile does not cover existing IPv6 networks. Replacement stopped."));
-        Require(old.Amnezia==next.Amnezia,Ui.T("Смена типа WireGuard ↔ AmneziaWG не поддерживается при откате.",
-            "Switching between WireGuard and AmneziaWG cannot be safely rolled back."));
         var lines = await Snapshot();
         var server = next.Endpoint.Split(':')[0];
-        if (server!=old.Endpoint.Split(':')[0])
+        if (server!=target.Endpoint.Split(':')[0])
         {
             foreach(var line in lines.Where(l=>l.StartsWith("ip route ") && l.Split(' ').Contains(id)))
             {
@@ -153,7 +176,7 @@ internal sealed partial class RouterApi
                     Ui.T("Проверьте прямой маршрут к новому серверу через провайдера.", "Check the direct ISP route to the new server."));
             }
         }
-        return new(id,Field(state[id],"description"),old,lines,Field(state[id],"state")=="down");
+        return new(id,Field(state[id],"description"),old,lines,Field(state[id],"state")=="down",target.Revision);
     }
 
     // Штатный импорт .conf, пустое filename сохраняет название NL.
@@ -193,8 +216,10 @@ internal sealed partial class RouterApi
 
     private async Task ActivateProfile(Replacement plan,TunnelFile profile)
     {
+        TunnelDiagnostics.Log("profile.import");
         var elapsed=System.Diagnostics.Stopwatch.StartNew();
         await ImportNative(plan.Id,profile);
+        TunnelDiagnostics.Log("profile.import-verified");
         if (plan.Disabled && ReferenceEquals(profile,plan.Before))
         {
             await Command($"interface {plan.Id} down");
@@ -204,53 +229,78 @@ internal sealed partial class RouterApi
             return;
         }
         await Command($"interface {plan.Id} up");
+        TunnelDiagnostics.Log("profile.wait-handshake");
         for (int i=0;i<25;i++)
         {
             await Task.Delay(2000);
             var state = (await Request("/rci/show/interface"))[plan.Id];
             if (!Online(state) || Field(state,"address")!=profile.Address || !FreshHandshake(state,profile.Peer,elapsed.Elapsed)) continue;
             var config = (await Request("/rci/interface"))[plan.Id]!.AsObject();
+            TunnelDiagnostics.Log("profile.handshake-verified");
             var actual = ReadProfile(config,state!.AsObject(),profile.Private);
             Require(Field(state,"description")==plan.Label && actual.Peer==profile.Peer &&
                 actual.Allowed.SequenceEqual(profile.Allowed) &&
                 (profile.Mtu==0 || profile.Mtu==actual.Mtu),Ui.T("Профиль изменился.", "Profile changed."));
             Require(plan.Routes.SetEquals(await Snapshot()),Ui.T("Маршруты изменились.", "Routes changed."));
+            TunnelDiagnostics.Log("profile.routes-verified");
             await Request("/rci/system/configuration/save",new {});
+            TunnelDiagnostics.Log("profile.saved");
             return;
         }
         throw new TimeoutException();
     }
 
-    internal async Task<string> ReplaceTunnel(Replacement plan,TunnelFile next,TunnelHistory history)
+    internal async Task<string> ReplaceTunnel(Replacement plan,TunnelFile next,TunnelHistory history,bool confirmedWithoutRollback=false)
     {
-        var current = await InspectReplacement(plan.Id,next,plan.Before.Private);
-        Require(current.Before.NativeConfig()==plan.Before.NativeConfig() && current.Label==plan.Label && current.Disabled==plan.Disabled &&
+        Require(plan.CanRollback || confirmedWithoutRollback,Ui.T("Подтвердите замену без отката.","Confirm replacement without rollback."));
+        var current = await InspectReplacement(plan.Id,next,plan.Before?.Private,withoutRollback:!plan.CanRollback);
+        Require(current.Revision==plan.Revision && current.Before?.NativeConfig()==plan.Before?.NativeConfig() &&
+            current.Label==plan.Label && current.Disabled==plan.Disabled &&
             current.Routes.SetEquals(plan.Routes),Ui.T("Настройки изменились. Откройте мастер заново.", "Configuration changed. Reopen the wizard."));
         try
         {
             await ActivateProfile(plan,next);
-            history.UpdateTunnel(plan.Id,next);
-            return Ui.T("VPN заменён. Интерфейс активен, маршруты сохранены. Проверьте доступ к сайтам.",
-                "VPN replaced. Interface online, routes preserved. Check site access.");
         }
-        catch
+        catch (Exception ex)
         {
+            TunnelDiagnostics.Log("profile.failed",ex);
+            if (plan.Before==null)
+            {
+                TunnelDiagnostics.Log("rollback.disabled");
+                var reason=ex is TimeoutException
+                    ? Ui.T("Нет подтверждения от VPN-сервера.", "VPN handshake not confirmed.")
+                    : Ui.T("Замена VPN не подтверждена.", "VPN replacement unconfirmed.");
+                return reason+Ui.T(" Автоматического отката не было. Настройки могли измениться. Проверьте подключение в Keenetic и при необходимости восстановите его вручную.",
+                    " No rollback was attempted. Settings may have changed. Check Keenetic and restore manually if needed.");
+            }
             try
             {
                 // Если интерфейс исчез или его занял третий профиль, не перезаписываем его.
                 var state=(await Request("/rci/show/interface"))[plan.Id];
                 var key=Field(state?["wireguard"],"public-key");
                 if (key!=PublicKeyOf(plan.Before.Private) && key!=PublicKeyOf(next.Private)) throw new InvalidDataException();
+                TunnelDiagnostics.Log("rollback.start");
                 await ActivateProfile(plan,plan.Before);
+                TunnelDiagnostics.Log("rollback.complete");
                 if (plan.Disabled) return Ui.T("Прежний профиль восстановлен и выключен, как до замены.", "Previous profile restored and disabled as before.");
                 return Ui.T("Замену подтвердить не удалось. Прежний профиль восстановлен, интерфейс активен.",
                     "Replacement not confirmed. Previous profile restored and online.");
             }
-            catch
+            catch (Exception rollbackError)
             {
+                TunnelDiagnostics.Log("rollback.failed",rollbackError);
                 return Ui.T("Откат не подтверждён. Проверьте VPN в Keenetic и восстановите резервную копию при необходимости.",
                     "Rollback unconfirmed. Check Keenetic and restore your backup if necessary.");
             }
         }
+        try { history.UpdateTunnel(plan.Id,next); }
+        catch (Exception ex)
+        {
+            TunnelDiagnostics.Log("history.failed",ex);
+            return Ui.T("VPN заменён и сохранён. Обновить локальную историю не удалось.",
+                "VPN replaced and saved. Local history update failed.");
+        }
+        return Ui.T("VPN заменён. Интерфейс активен, маршруты сохранены. Проверьте доступ к сайтам.",
+            "VPN replaced. Interface online, routes preserved. Check site access.");
     }
 }
