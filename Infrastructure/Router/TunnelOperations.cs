@@ -95,7 +95,7 @@ internal sealed partial class RouterApi
             string iface = "interface "+id;
             string peer = $"{iface} wireguard peer {file.Peer}";
             await Command($"{iface} security-level public");
-            if (file.Amnezia)
+            if (file.Amnezia || file.HasIpv6)
             {
                 await ImportNative(id,file);
                 await Command($"{iface} up");

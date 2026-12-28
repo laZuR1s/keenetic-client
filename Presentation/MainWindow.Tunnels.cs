@@ -39,6 +39,8 @@ public partial class MainWindow
         Button cancel = null!;
         Control? first, last;
         string? configPath, listPath;
+        string? rollbackPath;
+        bool needsRollbackKey;
         Change? preview;
         Replacement? replacement;
         bool creating;
@@ -141,6 +143,19 @@ public partial class MainWindow
                 Text(configPath==null ? Ui.T("Файл задаёт подключение к туннелю", "This file defines the tunnel connection") : Path.GetFileName(configPath)+Ui.T("  ·  Файл задаёт подключение к туннелю", "  ·  This file defines the tunnel connection"));
                 if (!creating)
                 {
+                    if (needsRollbackKey)
+                    {
+                        Text(Ui.T("Keenetic скрывает приватный ключ. Нужен исходный .conf действующего подключения для отката. Ключ проверяется локально по публичному ключу роутера.",
+                            "Keenetic hides the private key. Select the original .conf for rollback. Its key is verified locally against the router public key."));
+                        first=Add(Ui.T("Выбрать прежний .conf","Choose previous .conf"),()=>{
+                            var picker=new OpenFileDialog {Filter="WireGuard / AmneziaWG|*.conf"};
+                            if (picker.ShowDialog(owner)!=true) return;
+                            rollbackPath=picker.FileName;
+                            feedback.Text="";
+                            Edit();
+                        });
+                        if(rollbackPath!=null) Text(Path.GetFileName(rollbackPath));
+                    }
                     Text(Ui.T("Если подключение WireGuard или AmneziaWG одно, заменим его с сохранением маршрутов. Если подключений нет, предложим создать новое. При нескольких туннелях замена заблокирована.",
                         "One WireGuard or AmneziaWG tunnel will be replaced with its routes preserved. If none exist, you can create one. Multiple tunnels block replacement."));
                     page.Children.Add(feedback);
@@ -192,7 +207,7 @@ public partial class MainWindow
         {
             var dialog=new OpenFileDialog { Filter=config ? "WireGuard / AmneziaWG|*.conf" : Ui.T("Маршруты|*.txt;*.list;*.cidr|Все файлы|*.*", "Routes|*.txt;*.list;*.cidr|All files|*.*") };
             if (dialog.ShowDialog(owner)!=true) return;
-            if (config) { file=null; creating=false; configPath=dialog.FileName; }
+            if (config) { file=null; creating=false; configPath=dialog.FileName; rollbackPath=null; needsRollbackKey=false; }
             else { selectedMode=2; rules=null; listPath=dialog.FileName; }
             dirty=true;
             feedback.Text="";
@@ -208,7 +223,14 @@ public partial class MainWindow
             try { await job(); }
             catch(Exception ex)
             {
-                if (showingHistory)
+                if (ex is RollbackKeyRequiredException)
+                {
+                    needsRollbackKey=true;
+                    feedback.Text=rollbackPath==null ? "" : Ui.T("Ключ не совпадает с текущим VPN. Выберите исходный профиль.","Key mismatch. Select the original profile.");
+                    rollbackPath=null;
+                    Edit();
+                }
+                else if (showingHistory)
                     Finish(Ui.T("Возврат не подтверждён. Проверьте доступ к роутеру и предыдущие правила.", "Restore unconfirmed. Check router access and previous rules."));
                 else if (history.Entries.LastOrDefault()?.Result==KeeneticClients.TunnelHistory.Pending)
                     Finish(Ui.T("Результат не подтверждён. Проверьте доступ к роутеру и историю.", "Result unconfirmed. Check router access and history."));
@@ -227,8 +249,9 @@ public partial class MainWindow
         {
             if (file==null) return;
             Text(file.Amnezia ? $"AmneziaWG · KeeneticOS ≥ {file.MinimumOs}" : "WireGuard");
-            if (file.SkipsIpv6) Text(Ui.T("Будет импортирован только IPv4. Трафик IPv6 (::/0) останется вне нового туннеля.",
-                "Only IPv4 will be imported. IPv6 (::/0) will stay outside the new tunnel."));
+            Text("AllowedIPs · "+string.Join(", ",file.Allowed));
+            if (file.HasIpv6) Text(Ui.T("IPv6 сохранится в AllowedIPs. Отдельные IPv6-маршруты не создаются.",
+                "IPv6 is included in AllowedIPs. No additional IPv6 routes will be created."));
             if (file.Dns.Length>0) Text(Ui.T("DNS из файла не применяется. Сохраняются настройки DNS роутера.",
                 "DNS from the file is skipped. Router DNS settings are preserved."));
             if (owner.router.Scheme=="http") Text(Ui.T("При HTTP ключи передаются без шифрования.", "HTTP transmits keys without encryption."));
@@ -260,13 +283,16 @@ public partial class MainWindow
                         Edit();
                         return;
                     }
-                    replacement=await owner.api.InspectReplacement(id,file!);
+                    var rollbackKey=rollbackPath==null ? null : TunnelFile.ReadRollbackKey(rollbackPath);
+                    replacement=await owner.api.InspectReplacement(id,file!,rollbackKey);
                     Reset(Ui.T("Замена существующего VPN","Replace existing VPN"));
                     Text($"{replacement.Label} ({id})  ←  {Path.GetFileName(configPath)}",18);
                     if (replacement.Disabled) Text(Ui.T("Это подключение выключено. После замены оно будет включено.", "This connection is disabled. Replacement will enable it."));
                     Text(Ui.T("Заменим параметры туннеля и ключи. Название, IP-маршруты, доменные группы и назначения устройств сохраняются.",
                         "Tunnel parameters and keys will change. The name, IP routes, domain groups and device assignments stay in place."));
                     ProfileNotes();
+                    Text(Ui.T("Перед сохранением дождёмся нового обмена с сервером. При сбое попробуем вернуть прежний профиль.",
+                        "We will wait for a new handshake before saving and attempt rollback on failure."));
                     Text(Ui.T("Прежний профиль подготовлен для автоматического отката в памяти. Сохраните резервную копию в Keenetic на случай потери связи. История приложения восстанавливает только маршруты.",
                         "The old profile is held in memory for automatic rollback. Save a Keenetic backup in case connectivity is lost. App history restores routes only."));
                     ((TextBlock)footer.Children[0]).Text=Ui.T("Затронуты все политики и устройства, использующие этот VPN.", "All policies and devices using this VPN are affected.");
@@ -327,6 +353,7 @@ public partial class MainWindow
         {
             dirty=false;
             file=null;
+            rollbackPath=null;
             replacement=null;
             footer.Children[0].Visibility=Visibility.Collapsed;
             owner.updated=-60000;

@@ -75,7 +75,7 @@ internal sealed partial class RouterApi
             }
             if (line.Length == 0) continue;
             if (!char.IsWhiteSpace(raw[0])) section = line;
-            if (section.StartsWith("ip policy ") || section.StartsWith("object-group fqdn ") ||
+            if (section.StartsWith("ip policy ") || section.StartsWith("ipv6 route ") || section.StartsWith("object-group fqdn ") ||
                 section == "dns-proxy" || section.StartsWith("ip route ") || section.StartsWith("dns-proxy route "))
                 lines.Add(section == line ? line : section+" "+line);
         }
@@ -208,6 +208,7 @@ internal sealed partial class RouterApi
         try
         {
             var plan = change.Next;
+            var elapsed=System.Diagnostics.Stopwatch.StartNew();
             if (file!=null)
             {
                 var config=await Request("/rci/interface");
@@ -219,8 +220,9 @@ internal sealed partial class RouterApi
             for (int n=0; ; n++)
             {
                 var iface=(await Request("/rci/show/interface"))[plan.Interface];
-                if (Online(iface) && Field(iface,"address")==plan.Address) break;
-                Require(n<6,Ui.T("Туннель не поднялся.", "Tunnel did not connect."));
+                if (Online(iface) && Field(iface,"address")==plan.Address &&
+                    (file==null || FreshHandshake(iface,file.Peer,elapsed.Elapsed))) break;
+                Require(n<25,Ui.T("Нет подтверждения связи с сервером VPN.", "VPN handshake not confirmed."));
                 await Task.Delay(2000);
             }
             await CheckDefault(change);

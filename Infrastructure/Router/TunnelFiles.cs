@@ -28,6 +28,20 @@ internal sealed partial class TunnelFile
         return Parse(ReadText(path));
     }
 
+    // От исходного .conf нужен только ключ. Адрес, peer и сети берём с роутера.
+    internal static string ReadRollbackKey(string path)
+    {
+        var matches=Regex.Matches(ReadText(path),@"(?im)^[ \t]*PrivateKey[ \t]*=[ \t]*([a-z0-9+/]{43}=)[ \t]*(?:#.*)?\r?$");
+        Span<byte> bytes=stackalloc byte[32];
+        try
+        {
+            if (matches.Count==1 && Convert.TryFromBase64String(matches[0].Groups[1].Value,bytes,out int length) &&
+                length==32 && bytes.IndexOfAnyExcept((byte)0)>=0) return matches[0].Groups[1].Value;
+            throw new InvalidDataException(Ui.T("В исходном .conf нужен один PrivateKey.", "The original .conf must contain one PrivateKey."));
+        }
+        finally { CryptographicOperations.ZeroMemory(bytes); }
+    }
+
     internal static TunnelFile Parse(string text)
     {
         var values = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
@@ -72,9 +86,8 @@ internal sealed partial class TunnelFile
             throw new InvalidDataException(Ui.T("Для безопасной замены нужен один IPv4-адрес интерфейса с маской /32.", "Safe replacement requires one IPv4 interface address with a /32 prefix."));
         string[] dns = values.ContainsKey("DNS") ? List("DNS") : [];
         if (dns.Any(ip => !Routes.V4(ip))) throw new InvalidDataException(Ui.T("Для DNS нужны IPv4-адреса.", "Use IPv4 addresses for DNS."));
-        var networks = List("AllowedIPs");
-        var allowed = networks.Where(s=>s!="::/0").Select(Routes.Network).Distinct().ToArray();
-        if (allowed.Length==0) throw new InvalidDataException(Ui.T("Для маршрутизации нужен IPv4.", "IPv4 routes are required."));
+        var allowed = List("AllowedIPs").Select(AllowedNetwork).Distinct().Order(StringComparer.Ordinal).ToArray();
+        if (!allowed.Any(n=>!n.Contains(':'))) throw new InvalidDataException(Ui.T("Для маршрутизации нужен IPv4.", "IPv4 routes are required."));
         if (values.ContainsKey("HeaderProtectionKey")) Key("HeaderProtectionKey");
         var asc = ReadAsc(values);
         var interval=values.GetValueOrDefault("PersistentKeepalive","0").Split('-');
@@ -82,10 +95,35 @@ internal sealed partial class TunnelFile
             || int.Parse(interval[0])>int.Parse(interval[^1]) || interval.Length==2 && (int.Parse(interval[0])==0 || asc.Count==0))
             throw new InvalidDataException(Ui.T("Проверьте диапазон PersistentKeepalive.","Check the PersistentKeepalive range."));
         return new TunnelFile { Address = address.BaseAddress.ToString(), Allowed = allowed, Dns = dns,
-            Asc = asc, SkipsIpv6 = networks.Contains("::/0"),
+            Asc = asc,
             Private = Key("PrivateKey"), Peer = Key("PublicKey"), Endpoint = Required("Endpoint"),
             Shared = values.ContainsKey("PresharedKey") ? Key("PresharedKey") : null,
             KeepAlive = int.Parse(interval[0]), KeepAliveEnd=int.Parse(interval[^1]), Mtu = Number("MTU",576,1500) };
+    }
+
+    // AllowedIPs задаёт сети peer. Пользовательский список маршрутов остаётся IPv4 + домены.
+    internal bool HasIpv6 => Allowed.Any(n=>n.Contains(':'));
+    internal static string AllowedNetwork(string input)
+    {
+        if (!input.Contains(':')) return Routes.Network(input);
+        if (input.Contains('%') || !IPNetwork.TryParse(input,out var net) ||
+            net.BaseAddress.AddressFamily!=AddressFamily.InterNetworkV6 || net.BaseAddress.IsIPv4MappedToIPv6)
+            throw new InvalidDataException(Ui.T("Проверьте IPv6 в AllowedIPs.", "Check IPv6 in AllowedIPs."));
+        return net.ToString();
+    }
+
+    internal static string RouterNetwork(string address,string mask)
+    {
+        if (Routes.V4(address) && Routes.V4(mask))
+        {
+            uint bits=System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(IPAddress.Parse(mask).GetAddressBytes());
+            int prefix=System.Numerics.BitOperations.LeadingZeroCount(~bits);
+            if (bits!=(prefix==0 ? 0u : uint.MaxValue<<(32-prefix))) throw new InvalidDataException();
+            mask=prefix.ToString(CultureInfo.InvariantCulture);
+        }
+        if (!byte.TryParse(mask,NumberStyles.None,CultureInfo.InvariantCulture,out _) || address.Contains('/'))
+            throw new InvalidDataException();
+        return AllowedNetwork($"{address}/{mask}");
     }
 }
 
@@ -125,7 +163,7 @@ internal sealed record Routes(string Name, string Version, string[] Rules)
     }
     internal void Validate(string[] allowed)
     {
-        var nets = allowed.Select(s => IPNetwork.Parse(s)).ToArray();
+        var nets = allowed.Where(s=>!s.Contains(':')).Select(s => IPNetwork.Parse(s)).ToArray();
         if (Domains && !allowed.Contains("0.0.0.0/0")) throw new InvalidDataException(Ui.T("Для доменов нужен AllowedIPs 0.0.0.0/0.", "Domains require AllowedIPs 0.0.0.0/0."));
         foreach (var range in Rules.Where(r => r.Contains('/')).Select(s => IPNetwork.Parse(s)))
             if (!nets.Any(n => n.PrefixLength <= range.PrefixLength && n.Contains(range.BaseAddress)))

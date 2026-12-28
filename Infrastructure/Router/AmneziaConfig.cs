@@ -7,7 +7,6 @@ namespace KeeneticClients;
 
 internal sealed partial class TunnelFile
 {
-    internal bool SkipsIpv6;
     internal Dictionary<string,string> Asc = new();
     internal bool Amnezia => Asc.Count != 0;
     internal Version MinimumOs => KeepAliveEnd>KeepAlive || Asc.Keys.Any(IsV3) ? new(5,2) :

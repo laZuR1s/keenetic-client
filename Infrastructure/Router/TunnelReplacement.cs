@@ -2,8 +2,12 @@ using System.IO;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+using Org.BouncyCastle.Math.EC.Rfc7748;
 
 namespace KeeneticClients;
+
+internal sealed class RollbackKeyRequiredException : Exception;
 
 // Только в памяти мастера. Старый профиль нужен для возврата при сбое.
 internal sealed class Replacement(string id, string label, TunnelFile before, HashSet<string> routes, bool disabled)
@@ -39,16 +43,38 @@ internal sealed partial class RouterApi
         return ids.SingleOrDefault();
     }
 
-    // Не восстанавливаем профиль по догадке, если ключи скрыты или конфигурация сложнее одного peer.
-    private static TunnelFile ReadProfile(JsonObject config, JsonObject state)
+    // Сверяем ключ исходного файла с публичным ключом самого интерфейса, а не сервера.
+    internal static string PublicKeyOf(string privateKey)
+    {
+        var secret=Convert.FromBase64String(privateKey);
+        try
+        {
+            if (secret.Length!=32) throw new InvalidDataException();
+            var result=new byte[32];
+            X25519.GeneratePublicKey(secret,0,result,0);
+            return Convert.ToBase64String(result);
+        }
+        finally { CryptographicOperations.ZeroMemory(secret); }
+    }
+
+    internal static string[] ReadAllowed(JsonNode? peer)
+    {
+        if (peer?["allow-ips"] is not JsonArray {Count:>0} networks) throw new InvalidDataException();
+        return networks.Select(n=>TunnelFile.RouterNetwork(Field(n,"address"),Field(n,"mask")))
+            .Distinct().Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static TunnelFile ReadProfile(JsonObject config, JsonObject state, string fallbackKey)
     {
         if (config["wireguard"] is not JsonObject wg || wg["peer"] is not JsonArray {Count:1} peers ||
-            peers[0] is not JsonObject peer || peer["allow-ips"] is not JsonArray {Count:1} networks ||
-            networks[0] is not JsonObject allowed || Field(state,"mask") is not ("" or "255.255.255.255" or "32"))
+            peers[0] is not JsonObject peer || Field(state,"mask") is not ("" or "255.255.255.255" or "32"))
             throw new InvalidDataException();
-        var mask = Field(allowed,"mask");
-        if (Field(allowed,"address")!="0.0.0.0" || mask is not ("0.0.0.0" or "0"))
-            throw new InvalidDataException();
+        var networks=ReadAllowed(peer);
+        var publicKey=Field(state["wireguard"],"public-key");
+        if (publicKey.Length!=44) throw new InvalidDataException();
+        string secret=Field(wg,"private-key");
+        if (!Regex.IsMatch(secret,@"\A[A-Za-z0-9+/]{43}=\z")) secret=fallbackKey;
+        if (PublicKeyOf(secret)!=publicKey) throw new RollbackKeyRequiredException();
         var address = Field(state,"address");
         var text = new StringBuilder("[Interface]\n");
         void Add(string key,string value)
@@ -58,7 +84,7 @@ internal sealed partial class RouterApi
             text.Append(key).Append(" = ").Append(value).Append('\n');
         }
         Add("Address",address+"/32");
-        Add("PrivateKey",Field(wg,"private-key"));
+        Add("PrivateKey",secret);
         Add("MTU",Field(state,"mtu"));
         if (wg["asc"] is JsonObject asc)
         {
@@ -70,7 +96,7 @@ internal sealed partial class RouterApi
         Add("PublicKey",Field(peer,"key"));
         Add("PresharedKey",Field(peer,"preshared-key"));
         Add("Endpoint",Field(peer["endpoint"],"address"));
-        Add("AllowedIPs","0.0.0.0/0");
+        Add("AllowedIPs",string.Join(", ",networks));
         var interval = peer["keepalive-interval"];
         var start = Field(interval,"interval");
         var end = Field(interval,"end-interval");
@@ -80,7 +106,7 @@ internal sealed partial class RouterApi
         return before;
     }
 
-    internal async Task<Replacement> InspectReplacement(string id, TunnelFile next)
+    internal async Task<Replacement> InspectReplacement(string id, TunnelFile next, string? rollbackKey=null)
     {
         BeginAction();
         var info = await Request("/rci/show/version");
@@ -100,12 +126,17 @@ internal sealed partial class RouterApi
         Require(next.Allowed.Contains("0.0.0.0/0") && !state.Any(p=>p.Key!=id && Field(p.Value,"address")==next.Address),
             Ui.T("Для сохранения маршрутов нужен AllowedIPs 0.0.0.0/0 и свободный адрес.", "Use AllowedIPs 0.0.0.0/0 and a non-conflicting address."));
         TunnelFile old;
-        try { old = ReadProfile(config[id]!.AsObject(),state[id]!.AsObject()); }
+        try { old = ReadProfile(config[id]!.AsObject(),state[id]!.AsObject(),rollbackKey ?? next.Private); }
         catch (Exception e) when (e is InvalidDataException or InvalidOperationException)
         {
-            throw new InvalidDataException(Ui.T("Не удалось подготовить откат. Проверьте доступность ключей, параметры AmneziaWG, один узел и AllowedIPs 0.0.0.0/0.",
-                "Cannot prepare rollback. Readable configuration keys, one peer and AllowedIPs 0.0.0.0/0 are required."));
+            throw new InvalidDataException(Ui.T("Не удалось подготовить откат. Проверьте параметры AmneziaWG, ключи, один узел и маски AllowedIPs.",
+                "Cannot prepare rollback. Check AmneziaWG settings, keys, single peer and AllowedIPs masks."));
         }
+        var ipv6=next.Allowed.Where(n=>n.Contains(':')).Select(System.Net.IPNetwork.Parse).ToArray();
+        Require(old.Allowed.Where(n=>n.Contains(':')).Select(System.Net.IPNetwork.Parse).All(n=>
+            ipv6.Any(v=>v.PrefixLength<=n.PrefixLength && v.Contains(n.BaseAddress))),
+            Ui.T("Новый профиль не покрывает прежние IPv6-сети. Замена остановлена.",
+                "The new profile does not cover existing IPv6 networks. Replacement stopped."));
         Require(old.Amnezia==next.Amnezia,Ui.T("Смена типа WireGuard ↔ AmneziaWG не поддерживается при откате.",
             "Switching between WireGuard and AmneziaWG cannot be safely rolled back."));
         var lines = await Snapshot();
@@ -135,10 +166,13 @@ internal sealed partial class RouterApi
             Ui.T("Keenetic не подтвердил импорт.", "Import not acknowledged."));
         var wg = (await Request("/rci/interface"))[id]?["wireguard"];
         Require(wg?["peer"] is JsonArray {Count:1} peers && Field(peers[0],"key")==file.Peer &&
-            Field(peers[0]?["endpoint"],"address")==file.Endpoint && Field(wg,"private-key")==file.Private &&
+            Field(peers[0]?["endpoint"],"address")==file.Endpoint && ReadAllowed(peers[0]).SequenceEqual(file.Allowed) &&
             Field(peers[0],"preshared-key")== (file.Shared ?? "") && MatchesInterval(peers[0]?["keepalive-interval"],file) &&
             file.MatchesAsc(wg["asc"] as JsonObject),
             Ui.T("Параметры VPN не подтверждены.", "VPN settings not confirmed."));
+        var state=(await Request("/rci/show/interface"))[id];
+        Require(Field(state?["wireguard"],"public-key")==PublicKeyOf(file.Private),
+            Ui.T("Публичный ключ интерфейса не совпал.", "Interface public key mismatch."));
     }
 
     private static bool MatchesInterval(JsonNode? node,TunnelFile file)
@@ -149,8 +183,17 @@ internal sealed partial class RouterApi
         return start==file.KeepAlive.ToString() && end==file.KeepAliveEnd.ToString();
     }
 
+    internal static bool FreshHandshake(JsonNode? state,string peerKey,TimeSpan elapsed)
+    {
+        if (state?["wireguard"]?["peer"] is not JsonArray {Count:1} peers) return false;
+        var peer=peers[0];
+        return Field(peer,"public-key")==peerKey && Field(peer,"online")=="true" &&
+            int.TryParse(Field(peer,"last-handshake"),out var age) && age>=0 && age<=elapsed.TotalSeconds+1;
+    }
+
     private async Task ActivateProfile(Replacement plan,TunnelFile profile)
     {
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
         await ImportNative(plan.Id,profile);
         if (plan.Disabled && ReferenceEquals(profile,plan.Before))
         {
@@ -161,14 +204,15 @@ internal sealed partial class RouterApi
             return;
         }
         await Command($"interface {plan.Id} up");
-        for (int i=0;i<15;i++)
+        for (int i=0;i<25;i++)
         {
             await Task.Delay(2000);
             var state = (await Request("/rci/show/interface"))[plan.Id];
-            if (!Online(state) || Field(state,"address")!=profile.Address) continue;
+            if (!Online(state) || Field(state,"address")!=profile.Address || !FreshHandshake(state,profile.Peer,elapsed.Elapsed)) continue;
             var config = (await Request("/rci/interface"))[plan.Id]!.AsObject();
-            var actual = ReadProfile(config,state!.AsObject());
+            var actual = ReadProfile(config,state!.AsObject(),profile.Private);
             Require(Field(state,"description")==plan.Label && actual.Peer==profile.Peer &&
+                actual.Allowed.SequenceEqual(profile.Allowed) &&
                 (profile.Mtu==0 || profile.Mtu==actual.Mtu),Ui.T("Профиль изменился.", "Profile changed."));
             Require(plan.Routes.SetEquals(await Snapshot()),Ui.T("Маршруты изменились.", "Routes changed."));
             await Request("/rci/system/configuration/save",new {});
@@ -179,7 +223,7 @@ internal sealed partial class RouterApi
 
     internal async Task<string> ReplaceTunnel(Replacement plan,TunnelFile next,TunnelHistory history)
     {
-        var current = await InspectReplacement(plan.Id,next);
+        var current = await InspectReplacement(plan.Id,next,plan.Before.Private);
         Require(current.Before.NativeConfig()==plan.Before.NativeConfig() && current.Label==plan.Label && current.Disabled==plan.Disabled &&
             current.Routes.SetEquals(plan.Routes),Ui.T("Настройки изменились. Откройте мастер заново.", "Configuration changed. Reopen the wizard."));
         try
@@ -194,9 +238,9 @@ internal sealed partial class RouterApi
             try
             {
                 // Если интерфейс исчез или его занял третий профиль, не перезаписываем его.
-                var wg=(await Request("/rci/interface"))[plan.Id]?["wireguard"];
-                var key=Field(wg,"private-key");
-                if (key!=plan.Before.Private && key!=next.Private) throw new InvalidDataException();
+                var state=(await Request("/rci/show/interface"))[plan.Id];
+                var key=Field(state?["wireguard"],"public-key");
+                if (key!=PublicKeyOf(plan.Before.Private) && key!=PublicKeyOf(next.Private)) throw new InvalidDataException();
                 await ActivateProfile(plan,plan.Before);
                 if (plan.Disabled) return Ui.T("Прежний профиль восстановлен и выключен, как до замены.", "Previous profile restored and disabled as before.");
                 return Ui.T("Замену подтвердить не удалось. Прежний профиль восстановлен, интерфейс активен.",

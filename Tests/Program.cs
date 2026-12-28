@@ -33,12 +33,26 @@ var sampleConfig = $"""
     """;
 var awg = TunnelFile.Parse(sampleConfig);
 var normalized = TunnelFile.Parse(awg.NativeConfig());
-Check(awg.MinimumOs==new Version(5,2) && awg.SkipsIpv6 && awg.Dns.Length==1 &&
-    !normalized.SkipsIpv6 && normalized.Dns.Length==0 && normalized.Allowed.SequenceEqual(["0.0.0.0/0"]) &&
+Check(awg.MinimumOs==new Version(5,2) && awg.HasIpv6 && awg.Dns.Length==1 &&
+    normalized.HasIpv6 && normalized.Dns.Length==0 && normalized.Allowed.SequenceEqual(["0.0.0.0/0","::/0"]) &&
     normalized.Asc.Count==6 && normalized.KeepAliveEnd==30 && awg.NativeConfig()==normalized.NativeConfig(),
-    "AWG 3.1 IPv4 profile and keepalive range");
+    "AWG 3.1 dual-stack profile and keepalive range");
+var peerConfig=JsonNode.Parse("""
+    {"allow-ips":[{"address":"::","mask":0},{"address":"0.0.0.0","mask":"0.0.0.0"}]}
+    """);
+Check(RouterApi.ReadAllowed(peerConfig).SequenceEqual(awg.Allowed),"router masks and reordered networks");
+Check(TunnelFile.RouterNetwork("192.0.2.0","255.255.255.0")=="192.0.2.0/24" &&
+    TunnelFile.RouterNetwork("2001:db8::","48")=="2001:db8::/48","v4 and v6 prefixes");
+var multi=TunnelFile.Parse(sampleConfig.Replace("::/0","::/1, 8000::/1, 192.0.2.0/24"));
+Check(multi.Allowed.Length==4 && TunnelFile.Parse(multi.NativeConfig()).Allowed.SequenceEqual(multi.Allowed),"multiple networks retained");
+var live=JsonNode.Parse("""{"wireguard":{"peer":[{"public-key":"expected","online":true,"last-handshake":3}]}}""");
+Check(RouterApi.FreshHandshake(live,"expected",TimeSpan.FromSeconds(5)) &&
+    !RouterApi.FreshHandshake(live,"expected",TimeSpan.Zero) &&
+    !RouterApi.FreshHandshake(live,"different",TimeSpan.FromSeconds(5)),"recent handshake from intended peer");
+Check(RouterApi.PublicKeyOf(sampleKey)!=RouterApi.PublicKeyOf(Convert.ToBase64String(Enumerable.Repeat((byte)2,32).ToArray())),
+    "independent tunnel public keys");
 foreach (var invalid in new[]{sampleConfig.Replace("20-30","30-20"),sampleConfig.Replace("Jc","PostUp"),
-    sampleConfig.Replace("::/0","::/1"),sampleConfig.Replace("Jc = 3","Jc = 3\nJc = 4"),
+    sampleConfig.Replace("::/0","::/129"),sampleConfig.Replace("Jc = 3","Jc = 3\nJc = 4"),
     sampleConfig.Replace("HeaderProtectionKey = "+sampleKey,"HeaderProtectionKey = bad")})
 {
     try { TunnelFile.Parse(invalid); throw new Exception("Bad config accepted"); }
@@ -94,6 +108,13 @@ Check(release.Asset != null && release.Version > UpdateCheck.Current &&
 var dir = Directory.CreateTempSubdirectory("keenetic-check-");
 try
 {
+    var original=Path.Combine(dir.FullName,"original.conf");
+    File.WriteAllText(original,sampleConfig);
+    Check(TunnelFile.ReadRollbackKey(original)==sampleKey,"rollback profile key field");
+    File.AppendAllText(original,"\nPrivateKey = "+sampleKey);
+    try { TunnelFile.ReadRollbackKey(original); throw new Exception("Duplicate key accepted"); }
+    catch (InvalidDataException) { Check(true,"ambiguous rollback key rejected"); }
+    File.Delete(original);
     Task<string> Save(byte[] data) => UpdateCheck.Store(new MemoryStream(data), dir.FullName, release, new Progress<int>(), default);
     foreach (var bad in new[] { bytes[..3], new byte[bytes.Length], new byte[bytes.Length+1] })
     {
