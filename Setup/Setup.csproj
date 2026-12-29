@@ -8,7 +8,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.3.0</Version>
     <ApplicationIcon>../Assets/keenetic-client.ico</ApplicationIcon>
-    <Payload Condition="'$(Payload)'==''">../Builds/Previews/0.3/keenetic-client.exe</Payload>
+    <Product>keenetic-client</Product>
+    <AssemblyTitle>keenetic-client Setup</AssemblyTitle>
+    <Description>Per-user installer for keenetic-client</Description>
+    <Payload Condition="'$(Payload)'==''">../Builds/Releases/$(Version)/keenetic-client.exe</Payload>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Infrastructure/Deployment.cs;../Infrastructure/Storage/StartupSettings.cs;../Infrastructure/Ui.cs"/>

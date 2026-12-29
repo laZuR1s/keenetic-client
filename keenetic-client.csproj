@@ -6,6 +6,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.3.0</Version>
+    <Product>keenetic-client</Product>
+    <AssemblyTitle>keenetic-client</AssemblyTitle>
+    <Description>Desktop client for Keenetic routers</Description>
     <DefaultItemExcludes>$(DefaultItemExcludes);Builds/**;Setup/**</DefaultItemExcludes>
     <RootNamespace>KeeneticClients</RootNamespace>
     <ApplicationIcon>Assets/keenetic-client.ico</ApplicationIcon>
