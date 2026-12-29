@@ -192,7 +192,7 @@ internal sealed partial class RouterApi
             Field(peers[0]?["endpoint"],"address")==file.Endpoint && ReadAllowed(peers[0]).SequenceEqual(file.Allowed) &&
             Field(peers[0],"preshared-key")== (file.Shared ?? "") && MatchesInterval(peers[0]?["keepalive-interval"],file) &&
             file.MatchesAsc(wg["asc"] as JsonObject),
-            Ui.T("Параметры VPN не подтверждены.", "VPN settings not confirmed."));
+            Ui.T("Параметры подключения не подтверждены.", "Connection settings not confirmed."));
         var state=(await Request("/rci/show/interface"))[id];
         Require(Field(state?["wireguard"],"public-key")==PublicKeyOf(file.Private),
             Ui.T("Публичный ключ интерфейса не совпал.", "Interface public key mismatch."));
@@ -268,8 +268,8 @@ internal sealed partial class RouterApi
             {
                 TunnelDiagnostics.Log("rollback.disabled");
                 var reason=ex is TimeoutException
-                    ? Ui.T("Нет подтверждения от VPN-сервера.", "VPN handshake not confirmed.")
-                    : Ui.T("Замена VPN не подтверждена.", "VPN replacement unconfirmed.");
+                    ? Ui.T("Нет подтверждения от сервера.", "Handshake not confirmed.")
+                    : Ui.T("Не удалось подтвердить замену конфигурации.", "Configuration replacement unconfirmed.");
                 return reason+Ui.T(" Автоматического отката не было. Настройки могли измениться. Проверьте подключение в Keenetic и при необходимости восстановите его вручную.",
                     " No rollback was attempted. Settings may have changed. Check Keenetic and restore manually if needed.");
             }
@@ -289,7 +289,7 @@ internal sealed partial class RouterApi
             catch (Exception rollbackError)
             {
                 TunnelDiagnostics.Log("rollback.failed",rollbackError);
-                return Ui.T("Откат не подтверждён. Проверьте VPN в Keenetic и восстановите резервную копию при необходимости.",
+                return Ui.T("Откат не подтверждён. Проверьте подключение в Keenetic и восстановите резервную копию при необходимости.",
                     "Rollback unconfirmed. Check Keenetic and restore your backup if necessary.");
             }
         }
@@ -297,10 +297,10 @@ internal sealed partial class RouterApi
         catch (Exception ex)
         {
             TunnelDiagnostics.Log("history.failed",ex);
-            return Ui.T("VPN заменён и сохранён. Обновить локальную историю не удалось.",
-                "VPN replaced and saved. Local history update failed.");
+            return Ui.T("Конфигурация заменена и сохранена. Обновить локальную историю не удалось.",
+                "Configuration replaced and saved. Local history update failed.");
         }
-        return Ui.T("VPN заменён. Интерфейс активен, маршруты сохранены. Проверьте доступ к сайтам.",
-            "VPN replaced. Interface online, routes preserved. Check site access.");
+        return Ui.T("Конфигурация заменена. Интерфейс активен, маршруты сохранены. Проверьте доступ к сайтам.",
+            "Configuration replaced. Interface online, routes preserved. Check site access.");
     }
 }

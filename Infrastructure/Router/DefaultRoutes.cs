@@ -214,7 +214,7 @@ internal sealed partial class RouterApi
                 var config=await Request("/rci/interface");
                 var state=await Request("/rci/show/interface");
                 Require(config is JsonObject map && state is JsonObject active && TunnelIds(active,map).Length==0,
-                    Ui.T("Список VPN изменился. Откройте мастер заново.", "VPN list changed. Reopen the wizard."));
+                    Ui.T("Список подключений изменился. Откройте мастер заново.", "Connection list changed. Reopen the wizard."));
                 await CreateTunnel(plan,file);
             }
             for (int n=0; ; n++)
@@ -222,7 +222,7 @@ internal sealed partial class RouterApi
                 var iface=(await Request("/rci/show/interface"))[plan.Interface];
                 if (Online(iface) && Field(iface,"address")==plan.Address &&
                     (file==null || FreshHandshake(iface,file.Peer,elapsed.Elapsed))) break;
-                Require(n<25,Ui.T("Нет подтверждения связи с сервером VPN.", "VPN handshake not confirmed."));
+                Require(n<25,Ui.T("Нет подтверждения связи с сервером.", "Handshake not confirmed."));
                 await Task.Delay(2000);
             }
             await CheckDefault(change);

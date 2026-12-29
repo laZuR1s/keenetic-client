@@ -74,10 +74,8 @@ internal static partial class Ui
         resources["Text.ResetAppearance"]=T("Сбросить оформление","Reset appearance");
         resources["Text.CheckForUpdates"]=T("Проверить обновления","Check for updates");
         resources["Text.About"]=T("О приложении  ›","About  ›");
-        resources["Text.TunnelAndRoutes"]=T("Туннель и маршруты","Tunnel and routes");
+        resources["Text.TunnelAndRoutes"]=T("Настройка подключения","Connection settings");
         resources["Text.ImportConfiguration"]=T("Загрузить конфигурацию","Import configuration");
-        resources["Text.UpdateRoutes"]=T("Обновить маршруты","Update routes");
-        resources["Text.History"]=T("История","History");
         resources["Text.ComingSoon"]=T("›  В будущих версиях","›  Coming soon");
         resources["Text.DeviceManagement"]=T("Управление устройствами","Device management");
         resources["Text.BulkPolicyChanges"]=T("Групповая смена политики","Bulk policy changes");

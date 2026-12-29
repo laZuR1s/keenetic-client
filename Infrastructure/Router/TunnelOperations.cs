@@ -68,7 +68,7 @@ internal sealed partial class RouterApi
         string iface = previous?.Interface ?? "";
         if (file != null)
         {
-            Check(TunnelIds(interfaces,config).Length==0,Ui.T("Список VPN изменился. Откройте мастер заново.", "VPN list changed. Reopen the wizard."));
+            Check(TunnelIds(interfaces,config).Length==0,Ui.T("Список подключений изменился. Откройте мастер заново.", "Connection list changed. Reopen the wizard."));
             iface = Enumerable.Range(0,256).Select(n => "Wireguard"+n)
                 .FirstOrDefault(id => !interfaces.ContainsKey(id) && !config.ContainsKey(id)) ?? "";
             Check(iface != "", Ui.T("Свободный интерфейс WireGuard", "Free WireGuard interface"));

@@ -10,20 +10,14 @@ namespace KeeneticClients;
 
 public partial class MainWindow
 {
-    private void ImportTunnel(object sender,RoutedEventArgs e) => OpenWizard(0);
-    private void ImportRoutes(object sender,RoutedEventArgs e) => OpenWizard(1);
-    private void TunnelHistory(object sender,RoutedEventArgs e) => OpenWizard(2);
-
-    // Входы из настроек — 0 для .conf, 1 для списка маршрутов, 2 для истории.
-    // После неопределённого результата мастер сначала показывает историю.
-    private void OpenWizard(int mode)
+    private void ImportTunnel(object sender,RoutedEventArgs e)
     {
         if (!CanUpdate) return;
         try
         {
             var history = new TunnelHistory(router);
             history.Read();
-            ShowLayer(new TunnelWizard(this,mode,history));
+            ShowLayer(new TunnelWizard(this,history));
         }
         catch { Status.Text = Ui.T("Не удалось открыть историю. Изменения заблокированы до восстановления резервных данных.", "Cannot open history. Changes are blocked until backup data is restored."); }
     }
@@ -47,7 +41,6 @@ public partial class MainWindow
         int selectedMode = -1;
         static string Warning => Ui.T("Изменения затронут все устройства, использующие политику „По умолчанию“", "Changes affect every device using the Default policy");
         readonly TextBlock feedback = Label("");
-        readonly bool rulesOnly;
         readonly string name = "KC"+Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
         bool working, dirty, showingHistory;
         TunnelFile? file;
@@ -70,11 +63,10 @@ public partial class MainWindow
             return button;
         }
 
-        internal TunnelWizard(MainWindow window,int mode,TunnelHistory store)
+        internal TunnelWizard(MainWindow window,TunnelHistory store)
         {
             owner=window;
             history=store;
-            rulesOnly=mode==1;
             Focusable=false;
             FocusVisualStyle=null;
             KeyboardNavigation.SetTabNavigation(this,KeyboardNavigationMode.Cycle);
@@ -100,7 +92,7 @@ public partial class MainWindow
             rules=Previous?.List;
             if (rules!=null) selectedMode=rules.Rules.SequenceEqual(Routes.All.Rules) ? 0 :
                 rules.Name==Routes.BuiltIn.Name && rules.Rules.SequenceEqual(Routes.BuiltIn.Rules) ? 1 : 2;
-            if (mode==2 || history.Entries.LastOrDefault()?.Result==KeeneticClients.TunnelHistory.Pending) History();
+            if (history.Entries.LastOrDefault()?.Result==KeeneticClients.TunnelHistory.Pending) History();
             else Edit();
             last=first;
         }
@@ -128,57 +120,49 @@ public partial class MainWindow
         {
             preview=null;
             replacement=null;
-            ((TextBlock)footer.Children[0]).Text=rulesOnly || creating ? Warning :
+            ((TextBlock)footer.Children[0]).Text=creating ? Warning :
                 Ui.T("Сначала проверим подключения. До подтверждения изменений не будет.", "We will check connections first. No changes until you confirm.");
             footer.Children[0].Visibility=Visibility.Visible;
-            Reset(rulesOnly ? Ui.T("Обновить маршруты", "Update routes") : Ui.T("Загрузить конфигурацию", "Import configuration"));
-            if (rulesOnly && Previous==null)
+            Reset(Ui.T("Загрузить конфигурацию", "Import configuration"));
+            first=Add(Ui.T("Выбрать конфиг", "Choose config"),()=>Pick(true));
+            Text(configPath==null ? Ui.T("Файл содержит параметры подключения", "This file defines the connection settings") : Path.GetFileName(configPath)+Ui.T("  ·  Файл содержит параметры подключения", "  ·  This file defines the connection settings"));
+            if (!creating)
             {
-                Text(Ui.T("Сначала загрузите конфигурацию для политики «По умолчанию». Старые привязки доступны в истории.", "Import a configuration for the Default policy first. Previous assignments are available in history."));
-                return;
-            }
-            if (!rulesOnly)
-            {
-                first=Add(Ui.T("Выбрать конфиг", "Choose config"),()=>Pick(true));
-                Text(configPath==null ? Ui.T("Файл задаёт подключение к туннелю", "This file defines the tunnel connection") : Path.GetFileName(configPath)+Ui.T("  ·  Файл задаёт подключение к туннелю", "  ·  This file defines the tunnel connection"));
-                if (!creating)
+                if (needsRollbackKey)
                 {
-                    if (needsRollbackKey)
+                    page.Children.Add(feedback);
+                    Text(Ui.T("Для автоматического отката выберите исходный .conf. Если его нет, можно продолжить без отката. Перед заменой появится предупреждение.",
+                        "Choose the original .conf for automatic rollback. You can continue without rollback after reviewing the warning."));
+                    first=Add(Ui.T("Выбрать прежний .conf","Choose previous .conf"),()=>{
+                        var picker=new OpenFileDialog {Filter="WireGuard / AmneziaWG|*.conf"};
+                        if (picker.ShowDialog(owner)!=true) return;
+                        rollbackPath=picker.FileName;
+                        feedback.Text="";
+                        Edit();
+                    });
+                    if(rollbackPath!=null)
                     {
-                        page.Children.Add(feedback);
-                        Text(Ui.T("Для автоматического отката выберите исходный .conf. Если его нет, можно продолжить без отката. Перед заменой появится предупреждение.",
-                            "Choose the original .conf for automatic rollback. You can continue without rollback after reviewing the warning."));
-                        first=Add(Ui.T("Выбрать прежний .conf","Choose previous .conf"),()=>{
-                            var picker=new OpenFileDialog {Filter="WireGuard / AmneziaWG|*.conf"};
-                            if (picker.ShowDialog(owner)!=true) return;
-                            rollbackPath=picker.FileName;
+                        Text(Path.GetFileName(rollbackPath));
+                        Add(Ui.T("Убрать прежний файл","Clear previous file"),()=>{
+                            rollbackPath=null;
                             feedback.Text="";
                             Edit();
                         });
-                        if(rollbackPath!=null)
-                        {
-                            Text(Path.GetFileName(rollbackPath));
-                            Add(Ui.T("Убрать прежний файл","Clear previous file"),()=>{
-                                rollbackPath=null;
-                                feedback.Text="";
-                                Edit();
-                            });
-                        }
                     }
-                    else
-                    {
-                        Text(Ui.T("Если подключение WireGuard или AmneziaWG одно, заменим его с сохранением маршрутов. Если подключений нет, предложим создать новое. При нескольких туннелях замена заблокирована.",
-                            "One WireGuard or AmneziaWG tunnel will be replaced with its routes preserved. If none exist, you can create one. Multiple tunnels block replacement."));
-                        page.Children.Add(feedback);
-                    }
-                    cancel.Content=Ui.T("Отмена","Cancel");
-                    primary.Content=needsRollbackKey && rollbackPath==null
-                        ? Ui.T("Продолжить без отката","Continue without rollback") : Ui.T("Продолжить","Continue");
-                    primary.Visibility=Visibility.Visible;
-                    return;
                 }
-                Text(Ui.T("Туннелей WireGuard нет. Будет создано новое подключение.", "No WireGuard tunnels found. A new connection will be created."));
+                else
+                {
+                    Text(Ui.T("Если подключение WireGuard или AmneziaWG одно, заменим его с сохранением маршрутов. Если подключений нет, предложим создать новое. При нескольких туннелях замена заблокирована.",
+                        "One WireGuard or AmneziaWG tunnel will be replaced with its routes preserved. If none exist, you can create one. Multiple tunnels block replacement."));
+                    page.Children.Add(feedback);
+                }
+                cancel.Content=Ui.T("Отмена","Cancel");
+                primary.Content=needsRollbackKey && rollbackPath==null
+                    ? Ui.T("Продолжить без отката","Continue without rollback") : Ui.T("Продолжить","Continue");
+                primary.Visibility=Visibility.Visible;
+                return;
             }
+            Text(Ui.T("Туннелей WireGuard нет. Будет создано новое подключение.", "No WireGuard tunnels found. A new connection will be created."));
             Text(Ui.T("Выбрать маршрутизацию", "Choose routing"),18);
             Text(Ui.T("Список определяет, какой трафик пойдёт через туннель", "The list determines which traffic uses the tunnel"));
             var row=new WrapPanel();
@@ -241,14 +225,14 @@ public partial class MainWindow
                 {
                     needsRollbackKey=true;
                     feedback.Text=rollbackPath==null ? Ui.T("Keenetic не предоставил ключ для отката.","Keenetic did not provide a rollback key.") :
-                        Ui.T("Ключ выбранного файла не совпадает с текущим VPN.","The selected key does not match the current VPN.");
+                        Ui.T("Ключ в файле не соответствует текущему подключению.","The selected key does not match the current connection.");
                     rollbackPath=null;
                     Edit();
                 }
                 else if (showingHistory)
                     Finish(Ui.T("Возврат не подтверждён. Проверьте доступ к роутеру и предыдущие правила.", "Restore unconfirmed. Check router access and previous rules."));
                 else if (history.Entries.LastOrDefault()?.Result==KeeneticClients.TunnelHistory.Pending)
-                    Finish(Ui.T("Результат не подтверждён. Проверьте доступ к роутеру и историю.", "Result unconfirmed. Check router access and history."));
+                    Finish(Ui.T("Результат не подтверждён. Проверьте доступ к роутеру и снова откройте мастер.", "Result unconfirmed. Check router access and reopen the wizard."));
                 else
                 {
                     feedback.Text=ex is InvalidDataException ? ex.Message : Ui.T("Проверьте доступ к файлам, роутеру и истории.", "Check access to files, router and history.");
@@ -281,11 +265,11 @@ public partial class MainWindow
                 var prompt=planToReplace.CanRollback
                     ? Ui.T($"Заменить {target}? Подключение может прерваться. Убедитесь, что резервная копия Keenetic сохранена.",
                         $"Replace {target}? Connectivity may drop. Make sure you have a Keenetic backup.")
-                    : Ui.T($"Заменить {target} файлом {Path.GetFileName(configPath)} БЕЗ ОТКАТА?\n\nПрежние ключи будут перезаписаны. Если VPN не заработает, устройства могут потерять доступ к интернету. Восстанавливать подключение придётся вручную.",
+                    : Ui.T($"Заменить {target} файлом {Path.GetFileName(configPath)} БЕЗ ОТКАТА?\n\nПрежние ключи будут перезаписаны. Если подключение не заработает, устройства могут потерять доступ к интернету. Восстанавливать подключение придётся вручную.",
                         $"Replace {target} with {Path.GetFileName(configPath)} WITHOUT ROLLBACK?\n\nExisting keys will be overwritten. Devices may lose internet access. You will need to restore the connection manually.");
                 if (!Confirm(prompt)) return;
                 if (!planToReplace.CanRollback) TunnelDiagnostics.Log("wizard.no-rollback-confirmed");
-                Reset(Ui.T("Замена VPN и проверка подключения…","Replacing VPN and checking connectivity…"));
+                Reset(Ui.T("Замена конфигурации и проверка связи…","Replacing configuration and checking connectivity…"));
                 var status=await owner.api.ReplaceTunnel(planToReplace,file!,history,confirmedWithoutRollback:!planToReplace.CanRollback);
                 Finish(status);
                 return;
@@ -293,8 +277,8 @@ public partial class MainWindow
             var accepted=preview;
             if (accepted==null)
             {
-                if (!rulesOnly) file=TunnelFile.Load(configPath ?? throw new InvalidDataException(Ui.T("Выберите файл .conf.", "Choose a .conf file.")));
-                if (!rulesOnly && !creating)
+                file=TunnelFile.Load(configPath ?? throw new InvalidDataException(Ui.T("Выберите файл .conf.", "Choose a .conf file.")));
+                if (!creating)
                 {
                     Reset(Ui.T("Проверяю подключения…","Checking connections…"));
                     var id=await owner.api.DetectTunnel();
@@ -309,23 +293,23 @@ public partial class MainWindow
                     var rollbackKey=rollbackPath==null ? null : TunnelFile.ReadRollbackKey(rollbackPath);
                     replacement=await owner.api.InspectReplacement(id,file!,rollbackKey,withoutRollback:needsRollbackKey && rollbackPath==null);
                     TunnelDiagnostics.Log("wizard.preview");
-                    Reset(Ui.T("Замена существующего VPN","Replace existing VPN"));
+                    Reset(Ui.T("Замена конфигурации подключения","Replace connection configuration"));
                     Text($"{replacement.Label} ({id})  ←  {Path.GetFileName(configPath)}",18);
                     if (replacement.Disabled) Text(Ui.T("Это подключение выключено. После замены оно будет включено.", "This connection is disabled. Replacement will enable it."));
-                    Text(Ui.T("Заменим параметры туннеля и ключи. Название, IP-маршруты, доменные группы и назначения устройств сохраняются.",
+                    Text(Ui.T("Заменим параметры подключения и ключи. Название, IP-маршруты, доменные группы и назначения устройств сохраняются.",
                         "Tunnel parameters and keys will change. The name, IP routes, domain groups and device assignments stay in place."));
                     ProfileNotes();
                     Text(Ui.T("Перед сохранением проверим связь с сервером и маршруты.",
                         "The handshake and routes will be checked before saving."));
                     Text(replacement.CanRollback
-                        ? Ui.T("При сбое попробуем вернуть прежний профиль из памяти. История приложения восстанавливает только маршруты.",
-                            "On failure we will try to restore the previous profile from memory. App history restores routes only.")
-                        : Ui.T("Прежние ключи будут перезаписаны. Если новый VPN не подключится, восстановление возможно только вручную.",
-                            "The old keys will be overwritten. If the new VPN fails, manual recovery will be required."));
+                        ? Ui.T("При сбое попробуем вернуть прежний профиль из памяти.",
+                            "On failure we will try to restore the previous profile from memory.")
+                        : Ui.T("Прежние ключи будут перезаписаны. Если соединение не установится, восстановление возможно только вручную.",
+                            "The old keys will be overwritten. If the new connection fails, manual recovery will be required."));
                     ((TextBlock)footer.Children[0]).Text=(replacement.CanRollback ? "" : Ui.T("Без автоматического отката. ","No automatic rollback. "))+
-                        Ui.T("Затронуты все политики и устройства, использующие этот VPN.", "All policies and devices using this VPN are affected.");
+                        Ui.T("Затронуты все политики и устройства, использующие это подключение.", "All policies and devices using this connection are affected.");
                     first=Add(Ui.T("Назад","Back"),Edit);
-                    primary.Content=replacement.CanRollback ? Ui.T("Заменить VPN","Replace VPN") : Ui.T("Заменить без отката","Replace without rollback");
+                    primary.Content=replacement.CanRollback ? Ui.T("Заменить конфигурацию","Replace configuration") : Ui.T("Заменить без отката","Replace without rollback");
                     primary.Visibility=Visibility.Visible;
                     cancel.Content=Ui.T("Отмена","Cancel");
                     return;
@@ -387,7 +371,6 @@ public partial class MainWindow
             owner.updated=-60000;
             Reset(Ui.T("Результат", "Result"));
             Text(status);
-            first=Add(Ui.T("История", "History"),History);
         }
         void History()
         {

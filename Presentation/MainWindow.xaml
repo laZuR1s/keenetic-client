@@ -232,11 +232,7 @@
           <Button Grid.Column="2" x:Name="AboutButton" Click="OpenAbout" Content="{DynamicResource Text.About}"/>
         </Grid>
         <TextBlock Text="{DynamicResource Text.TunnelAndRoutes}" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,8"/>
-        <WrapPanel>
-          <Button Content="{DynamicResource Text.ImportConfiguration}" Click="ImportTunnel" Margin="0,0,8,6"/>
-          <Button Content="{DynamicResource Text.UpdateRoutes}" Click="ImportRoutes" Margin="0,0,8,6"/>
-          <Button Content="{DynamicResource Text.History}" Click="TunnelHistory" Margin="0,0,0,6"/>
-        </WrapPanel>
+        <Button Content="{DynamicResource Text.ImportConfiguration}" Click="ImportTunnel" HorizontalAlignment="Left" Margin="0,0,0,6"/>
         <Button x:Name="FutureToggle" Content="{DynamicResource Text.ComingSoon}" HorizontalAlignment="Left" Click="ToggleFuture" Margin="0,14,0,6"/>
         <UniformGrid x:Name="FutureActions" Visibility="Collapsed" Columns="2" SizeChanged="LayoutFutureActions" Margin="0,0,0,8">
           <UniformGrid.Resources>
