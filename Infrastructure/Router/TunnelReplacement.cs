@@ -179,7 +179,7 @@ internal sealed partial class RouterApi
         return new(id,Field(state[id],"description"),old,lines,Field(state[id],"state")=="down",target.Revision);
     }
 
-    // Штатный импорт .conf, пустое filename сохраняет название NL.
+    // Пустое filename сохраняет текущее имя интерфейса при штатном импорте.
     private async Task ImportNative(string id,TunnelFile file)
     {
         var data = Convert.ToBase64String(Encoding.UTF8.GetBytes(file.NativeConfig()));

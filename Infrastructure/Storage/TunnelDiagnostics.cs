@@ -8,6 +8,7 @@ namespace KeeneticClients;
 // Не записываем сообщения исключений, ответы API, ключи и пути к профилям.
 internal static class TunnelDiagnostics
 {
+    [System.Diagnostics.Conditional("DEBUG")]
     internal static void Log(string stage, Exception? error=null, [CallerLineNumber] int line=0)
     {
         try
