@@ -241,7 +241,7 @@ internal sealed partial class RouterApi
                 else { await Snapshot(); history.Store(change with {Result="Подготовка прервана"}); }
                 return (Ui.English ? $"Operation stopped. Previous routes preserved. Check {change.Next.Interface} and group {change.Next.Group} in the dashboard." : $"Операция прервана. Прежние маршруты сохранены. Проверьте {change.Next.Interface} и группу {change.Next.Group} в панели.");
             }
-            catch { return Ui.History(TunnelHistory.Pending)+Ui.T(". Проверьте состояние в истории.", ". Check the status in history."); }
+            catch { return Ui.History(TunnelHistory.Pending)+Ui.T(". Проверьте настройки в Keenetic и снова откройте мастер.", ". Check the settings in Keenetic and reopen the wizard."); }
         }
     }
 }
