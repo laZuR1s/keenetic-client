@@ -98,12 +98,13 @@ public partial class MainWindow
             poll.Interval = TimeSpan.FromSeconds(15);
             TrafficNote.Text = e switch
             {
+                LoginException login => login.Message,
                 HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => Ui.T("Не удалось восстановить сеанс. Войдите в Keenetic.", "Session recovery failed. Sign in to Keenetic."),
                 HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => Ui.T("Недостаточно прав для просмотра статистики.", "You do not have permission to view statistics."),
                 HttpRequestException { StatusCode: null } or OperationCanceledException => Ui.T("Роутер не отвечает. Повторяю запрос…", "The router is not responding. Retrying…"),
                 _ => Ui.T("Keenetic не предоставил статистику за этот период.", "Keenetic has no statistics for this period.")
             };
-            retry = e is HttpRequestException { StatusCode: null } or OperationCanceledException;
+            retry = e is not LoginException && e is (HttpRequestException { StatusCode: null } or OperationCanceledException);
         }
         finally
         {

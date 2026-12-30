@@ -17,16 +17,21 @@ internal sealed partial class RouterApi : IDisposable
     internal void BeginAction(bool allowRecovery = true) => canRecover = allowRecovery;
 
     internal event Action<bool>? Recovering;
+    private readonly object recoveryGate = new();
     private Task? recovery;
     private int epoch;
-    private bool rejected;
+    private HttpRequestException? recoveryFailure;
 
     private Task Recover()
     {
-        canRecover = false;
-        if (recovery is { IsCompleted: false }) return recovery;
-        if (rejected || disposed) throw new HttpRequestException(Ui.T("Требуется вход.", "Sign-in required."), null, HttpStatusCode.Unauthorized);
-        return recovery = Authenticate();
+        lock (recoveryGate)
+        {
+            canRecover = false;
+            if (recovery is { IsCompleted: false }) return recovery;
+            if (recoveryFailure != null) throw recoveryFailure;
+            ObjectDisposedException.ThrowIf(disposed,this);
+            return recovery = Authenticate();
+        }
     }
 
     private async Task Authenticate()
@@ -35,11 +40,12 @@ internal sealed partial class RouterApi : IDisposable
         try
         {
             await RestoreSession();
-            epoch++;
+            Interlocked.Increment(ref epoch);
         }
-        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        catch (HttpRequestException e)
         {
-            rejected = true;
+            // A background timer must not submit another password after a failed exchange.
+            recoveryFailure = e;
             throw;
         }
         finally { Recovering?.Invoke(false); }
@@ -52,7 +58,7 @@ internal sealed partial class RouterApi : IDisposable
             throw new HttpRequestException(Ui.T("Войдите в Keenetic.", "Sign in to Keenetic."), null, HttpStatusCode.Unauthorized);
         foreach (Cookie cookie in session.GetAllCookies()) cookie.Expired = true;
         await SignIn(profile.Login, profile.Password);
-        if (!disposed) SessionCache.Save(router, session);
+        if (!disposed && persistSession) SessionCache.Save(router, session);
     }
 
     // Чтение → при 401 общий повторный вход → одна повторная попытка чтения.
@@ -60,17 +66,28 @@ internal sealed partial class RouterApi : IDisposable
     private async Task<T> AuthorizedRead<T>(Func<Task<T>> read, bool independent = false)
     {
         ObjectDisposedException.ThrowIf(disposed,this);
-        var before = epoch;
+        var before = Volatile.Read(ref epoch);
         if (recovery is { IsCompleted: false } pending) await pending;
         try { return await read(); }
         catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
         {
-            if (before == epoch)
+            Task? restore = null;
+            lock (recoveryGate)
             {
-                if (!independent && !canRecover) throw;
-                await Recover();
+                if (before == epoch)
+                {
+                    if (recovery is { IsCompleted: false }) restore = recovery;
+                    else if (independent || canRecover) restore = Recover();
+                    else throw;
+                }
             }
-            return await read();
+            if (restore != null) await restore;
+            try { return await read(); }
+            catch (HttpRequestException again) when (again.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                recoveryFailure = new LoginException(LoginError.Data, again.StatusCode);
+                throw recoveryFailure;
+            }
         }
     }
 
@@ -81,41 +98,20 @@ internal sealed partial class RouterApi : IDisposable
     });
 
     public RouterApi(Uri router, CookieContainer cookies)
+        : this(router, new HttpClientHandler { CookieContainer = cookies, AllowAutoRedirect = false, UseProxy = false }, cookies)
     {
-        session = cookies;
-        http = new HttpClient(new HttpClientHandler { CookieContainer = cookies, AllowAutoRedirect = false, UseProxy = false })
-            { BaseAddress = router, Timeout = TimeSpan.FromSeconds(12) };
+        persistSession = true;
+    }
+
+    private readonly bool persistSession;
+
+    internal RouterApi(Uri router, HttpMessageHandler transport, CookieContainer? cookies = null)
+    {
+        session = cookies ?? new CookieContainer();
+        http = new HttpClient(transport) { BaseAddress = router, Timeout = TimeSpan.FromSeconds(12) };
         http.DefaultRequestHeaders.Referrer = router;
         http.DefaultRequestHeaders.Add("Origin", router.GetLeftPart(UriPartial.Authority));
         http.DefaultRequestHeaders.Add("X-Requested-With", "XMLHttpRequest");
-    }
-
-    internal RouterApi(Uri router, HttpMessageHandler transport)
-    {
-        session = new CookieContainer();
-        http = new HttpClient(transport) { BaseAddress = router };
-    }
-
-    public async Task SignIn(string login, string password)
-    {
-        using var challenge = await http.GetAsync("/auth");
-        if (challenge.StatusCode != HttpStatusCode.Unauthorized ||
-            !challenge.Headers.TryGetValues("X-NDM-Realm", out var realms) ||
-            !challenge.Headers.TryGetValues("X-NDM-Challenge", out var challenges))
-            throw new InvalidOperationException(Ui.T("По этому адресу не получен запрос авторизации Keenetic. Проверьте адрес и протокол.", "No Keenetic authentication challenge. Check the address and protocol."));
-
-        static string Hex(byte[] bytes) => Convert.ToHexString(bytes).ToLowerInvariant();
-        var secret = System.Text.Encoding.UTF8.GetBytes($"{login}:{realms.Single()}:{password}");
-        string digest;
-        try { digest = Hex(System.Security.Cryptography.MD5.HashData(secret)); }
-        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(secret); }
-        var proof = Hex(System.Security.Cryptography.SHA256.HashData(
-            System.Text.Encoding.UTF8.GetBytes(challenges.Single() + digest)));
-        using var result = await http.PostAsJsonAsync("/auth", new { login, password = proof });
-        if (result.StatusCode == HttpStatusCode.Unauthorized)
-            throw new HttpRequestException(Ui.T("Keenetic отклонил вход. Проверьте логин и пароль.", "Keenetic rejected sign-in. Check your username and password."), null, HttpStatusCode.Unauthorized);
-        result.EnsureSuccessStatusCode();
-        await Policies();
     }
 
     private async Task<JsonNode> Request(string path, object? data = null)

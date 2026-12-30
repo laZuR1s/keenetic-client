@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -34,7 +33,8 @@ public partial class LoginWindow : Window
     {
         var text = value.Trim();
         if (!text.Contains("://")) text = "http://" + text;
-        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")
+        if (text.Any(char.IsControl) || text.Contains('\\') || !Uri.TryCreate(text, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("http" or "https") || uri.Port == 0
             || uri.UserInfo.Length != 0 || uri.AbsolutePath != "/" || uri.Query.Length != 0 || uri.Fragment.Length != 0)
             return null;
         return uri;
@@ -52,6 +52,7 @@ public partial class LoginWindow : Window
 
     private async void SignInClick(object sender, RoutedEventArgs e)
     {
+        if (!Submit.IsEnabled) return;
         var router = fixedRouter ?? ParseAddress(Address.Text);
         var login = Username.Text.Trim();
         var password = Secret.Password;
@@ -78,9 +79,8 @@ public partial class LoginWindow : Window
             }
             DialogResult = true;
         }
-        catch (TaskCanceledException) { Status.Text = Ui.T("Роутер не ответил вовремя. Проверьте адрес и подключение.", "Router timed out. Check the address and connection."); }
-        catch (HttpRequestException ex) { Status.Text = ex.StatusCode == HttpStatusCode.Forbidden ? Ui.T("У этой учётной записи нет доступа к политикам.", "This account cannot access policies.") : (Ui.English ? $"Could not connect to Keenetic. {ex.Message}" : $"Не удалось подключиться к Keenetic. {ex.Message}"); }
-        catch (Exception ex) { Status.Text = ex.Message; }
+        catch (LoginException ex) { Status.Text = ex.Message; }
+        catch (Exception) { Status.Text = Ui.T("Не удалось завершить вход в Keenetic.", "Could not complete Keenetic sign-in."); }
         finally
         {
             Submit.IsEnabled = Username.IsEnabled = Secret.IsEnabled = true;

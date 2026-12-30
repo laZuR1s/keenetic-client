@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <ApplicationIcon>../Assets/keenetic-client.ico</ApplicationIcon>
     <Product>keenetic-client</Product>
     <AssemblyTitle>keenetic-client Setup</AssemblyTitle>

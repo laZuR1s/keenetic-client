@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Product>keenetic-client</Product>
     <AssemblyTitle>keenetic-client</AssemblyTitle>
     <Description>Desktop client for Keenetic routers</Description>
@@ -17,6 +17,7 @@
   <ItemGroup>
     <Compile Remove="Tests/**/*.cs" />
     <InternalsVisibleTo Include="KeeneticChecks" />
+    <InternalsVisibleTo Include="AuthChecks" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <Resource Include="Assets/keenetic-client.ico" />
     <None Update=".env" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />

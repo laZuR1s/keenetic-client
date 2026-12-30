@@ -110,6 +110,7 @@ public partial class MainWindow : Window
     private async Task Refresh()
     {
         if (refreshing || lifetime.IsCancellationRequested) return;
+        bool afterSignIn = !trySavedLogin && !applyingPolicy;
         refreshing = true;
         busy = true;
         Logout.IsEnabled = Action.IsEnabled = Rows.IsEnabled = false;
@@ -134,7 +135,7 @@ public partial class MainWindow : Window
             if (lifetime.IsCancellationRequested) return;
             stateFresh = false;
             CountLabel.Text = "";
-            if (ex is OperationCanceledException or HttpRequestException { StatusCode: null }) _ = RetryRead();
+            if (ex is not LoginException && ex is (OperationCanceledException or HttpRequestException { StatusCode: null })) _ = RetryRead();
             needsLogin = Unauthorized(ex);
             if (needsLogin)
             {
@@ -143,7 +144,8 @@ public partial class MainWindow : Window
             }
             Rows.IsEnabled = devices.Count > 0;
             Empty.Text = devices.Count > 0 ? "" : needsLogin ? Ui.T("Войдите в Keenetic, чтобы увидеть устройства.", "Sign in to Keenetic to see your devices.") : Ui.T("Не удалось получить клиентов.", "Could not load clients.");
-            Status.Text = Explain(ex);
+            Status.Text = afterSignIn && ex is not HttpRequestException { StatusCode: HttpStatusCode.Forbidden }
+                ? new LoginException(LoginError.Data).Message : Explain(ex);
         }
         finally
         {
@@ -167,6 +169,7 @@ public partial class MainWindow : Window
             loadingTraffic = false;
             poll.Stop();
             api = Connect(login.Cookies);
+            trySavedLogin = false;
             needsLogin = false;
         }
         await Refresh();
@@ -394,7 +397,7 @@ public partial class MainWindow : Window
     }
 
     private static bool Unauthorized(Exception e) =>
-        e.GetBaseException() is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
+        e.GetBaseException() is LoginException or HttpRequestException { StatusCode: HttpStatusCode.Unauthorized };
 
     private static string Explain(Exception e)
     {
@@ -402,6 +405,7 @@ public partial class MainWindow : Window
         var http = e as HttpRequestException ?? e.InnerException as HttpRequestException;
         var detail = http?.StatusCode switch
         {
+            _ when cause is LoginException => cause.Message,
             HttpStatusCode.Unauthorized => Ui.T("Требуется вход в Keenetic. Проверьте логин и пароль.", "Sign in to Keenetic. Check your username and password."),
             HttpStatusCode.Forbidden => Ui.T("Недостаточно прав на роутере.", "Insufficient router permissions."),
             _ when e is OperationCanceledException || e.InnerException is OperationCanceledException => Ui.T("Истекло время ожидания. Повторите попытку.", "Request timed out. Try again."),
